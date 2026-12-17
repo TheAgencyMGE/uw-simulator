@@ -24,4 +24,6 @@ export const config = {
   graceMs: int(process.env.RECONNECT_GRACE_MS, 45000), emptyMs: int(process.env.EMPTY_SERVER_TTL_MS, 60000),
   /** Idle players give up their seat after this long, but only when someone is waiting for it. */
   idleMs: int(process.env.IDLE_MS, 10 * 60000), maxPerIp: int(process.env.MAX_PER_IP, 80), iceServers: ice(),
+  /** Proximity voice is closed unless explicitly enabled after relay-only TURN is configured. */
+  voiceEnabled: process.env.VOICE_ENABLED === 'true',
 };

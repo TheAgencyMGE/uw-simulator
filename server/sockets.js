@@ -51,10 +51,10 @@ export function registerSockets(io, lobby, cfg) {
     on('misb', 'misb', d => { const m = me(), c = here(), b = cleanBeam(d); if (m && c && b !== undefined && c.mis.has(m.pid) === 'rainier') s.to(c.code).volatile.emit('misb', { from: m.pid, b }); });
     on('palp', 'palp', d => { const m = me(), c = here(); if (m && c?.pals.put(m.pid, d)) s.to(c.code).volatile.emit('palp', d); });
     on('look', 'look', d => { const m = me(); if (!m) return; m.look = cleanLook(d?.look); here().emit('look', { pid: m.pid, look: m.look }, s); });
-    // Voice: the server only passes on what two browsers on the same campus need to find each other.
-    on('rtc', 'rtc', d => { const m = me(), q = m && typeof d?.to === 'string' && here().members.get(d.to); if (q?.socket && isObj(d.d)) q.socket.emit('rtc', { from: m.pid, d: d.d }); });
+    // Voice: closed by default. When disabled, reject signaling server-side so clients cannot start peer connections from the console.
+    on('rtc', 'rtc', d => { if (!cfg.voiceEnabled) return { ok: false, err: 'voice-off' }; const m = me(), q = m && typeof d?.to === 'string' && here().members.get(d.to); if (q?.socket && isObj(d.d)) q.socket.emit('rtc', { from: m.pid, d: d.d }); });
     // Fallback when no direct line is possible: short sound chunks, forwarded and never stored. Skipped when the listener's line is already backed up.
-    on('vr', 'vr', d => { const m = me(); if (!m || !Array.isArray(d?.to) || d.to.length > 8 || !Buffer.isBuffer(d.b) || d.b.length > 4096) return; for (const p of new Set(d.to)) { const q = here().members.get(p); if (q?.socket && q !== m && q.socket.conn.writeBuffer.length < 24) q.socket.emit('vr', { from: m.pid, b: d.b }); } });
+    on('vr', 'vr', d => { if (!cfg.voiceEnabled) return { ok: false, err: 'voice-off' }; const m = me(); if (!m || !Array.isArray(d?.to) || d.to.length > 8 || !Buffer.isBuffer(d.b) || d.b.length > 4096) return; for (const p of new Set(d.to)) { const q = here().members.get(p); if (q?.socket && q !== m && q.socket.conn.writeBuffer.length < 24) q.socket.emit('vr', { from: m.pid, b: d.b }); } });
     s.on('disconnect', () => { const n = (perIp.get(s.data.ip) ?? 1) - 1; if (n > 0) perIp.set(s.data.ip, n); else perIp.delete(s.data.ip); lobby.dequeue(s); if (me() && here()) here().drop(me()); });
   });
 }

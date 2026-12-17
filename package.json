@@ -13,8 +13,8 @@
     "preview": "vite preview --port 5198",
     "check": "tsc --noEmit"
   },
-  "author": "",
-  "license": "ISC",
+  "author": "Ryan Panda",
+  "license": "MIT",
   "description": "A multiplayer campus hangout with proximity voice chat, in the browser.",
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -40,7 +40,7 @@
     "typescript": "^5.9.3",
     "vite": "^8.4.2"
   },
-  "private": true,
+  "private": false,
   "type": "module",
   "engines": {
     "node": ">=22.9"

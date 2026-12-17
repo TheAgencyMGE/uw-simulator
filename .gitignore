@@ -6,3 +6,9 @@ dist
 /trailer
 .env
 .claude
+.env.*
+!.env.example
+*.key
+*.pem
+.DS_Store
+coverage
