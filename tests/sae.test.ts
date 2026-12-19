@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildSae, SAE_CENTER, SAE_DJ, SAE_DJ_LIGHTS, SAE_ID } from '../src/world/sae';
 import { REPLACED } from '../src/world/landmarks';
 import { ZONE, inside } from '../src/world/bounds';
-import { EDM_FAR, EDM_NEAR, edmMix } from '../src/audio/edm';
+import { EDM_FAR, EDM_GAIN, EDM_NEAR, edmMix } from '../src/audio/edm';
 import { Relief, Terrain, inPoly, type RegEntry, type WorldMeta } from '../src/world/types';
 
 const ok = (c: boolean, m: string) => { if (!c) throw new Error(m); };
@@ -144,10 +144,16 @@ export function saeGeometryAndCollidersAreValidAndInBounds() {
 }
 
 export function saeEdmProximityCurve() {
-  const close = edmMix(0), near = edmMix(EDM_NEAR), mid = edmMix(35), edge = edmMix(60), far = edmMix(EDM_FAR), beyond = edmMix(120);
+  const meta = JSON.parse(fs.readFileSync('public/data/world.json', 'utf8')) as WorldMeta;
+  const wSign = meta.places.find(p => p.n === 'W');
+  ok(!!wSign, 'missing W sign in world.json places');
+  const dW = Math.hypot(wSign!.x - SAE_DJ.x, wSign!.z - SAE_DJ.z);
+  const close = edmMix(0), near = edmMix(EDM_NEAR), mid = edmMix(35), atW = edmMix(dW), edge = edmMix(85), far = edmMix(EDM_FAR), beyond = edmMix(EDM_FAR + 40);
   ok(close.gain === 1 && near.gain === 1, 'expected full gain inside EDM_NEAR');
-  ok(near.cutoff === 14000, 'expected full cutoff inside EDM_NEAR');
-  ok(near.gain > mid.gain && mid.gain > edge.gain && edge.gain > 0, 'gain must decrease smoothly with distance');
-  ok(near.cutoff > mid.cutoff && mid.cutoff > edge.cutoff && edge.cutoff > 240, 'cutoff must drop smoothly with distance');
+  ok(near.cutoff === 16000, 'expected full cutoff inside EDM_NEAR');
+  ok(EDM_GAIN > 1.5 && EDM_FAR > dW + 25 && EDM_FAR < 170, `unexpected EDM_GAIN=${EDM_GAIN} or EDM_FAR=${EDM_FAR} vs W at ${dW.toFixed(1)} m`);
+  ok(atW.gain >= 0.3 && atW.cutoff >= 1800, `EDM should be clearly audible at the W sign (${dW.toFixed(1)} m): gain=${atW.gain.toFixed(3)}, cutoff=${atW.cutoff.toFixed(0)}`);
+  ok(near.gain > mid.gain && mid.gain > atW.gain && atW.gain > edge.gain && edge.gain > 0, 'gain must decrease smoothly with distance');
+  ok(near.cutoff > mid.cutoff && mid.cutoff > atW.cutoff && atW.cutoff > edge.cutoff && edge.cutoff > 320, 'cutoff must drop smoothly with distance');
   ok(far.gain === 0 && beyond.gain === 0 && edmMix(NaN).gain === 0, 'expected silence at or beyond EDM_FAR');
 }
