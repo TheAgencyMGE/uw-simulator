@@ -102,7 +102,7 @@ export class Player {
     if (I.wheel && !this.frozen) { this.want = clamp(this.want * (1 + I.wheel * .13), 1.4, 11); } if (I.consume('cam')) { this.first = !this.first; } const veh = this.mode === 'vehicle' ? G.veh.cur : undefined;
     const tgt = new THREE.Vector3();
     const car = veh?.kind === 'car' ? veh : undefined;
-    if (car) showCabin(car, this.first);
+    if (car) showCabin(car, this.first, G.veh.dr.steeringAngle);
     if (car && this.first) {
       driverEye(car, tgt);
       if (this.drivingGroup !== car.group) {

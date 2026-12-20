@@ -26,8 +26,13 @@ async function bake(name, T, mats, o) {
   // Keep the body's origin and scale so the cabin fits the existing exterior.
   if (o.cabin) {
     T = T.filter(t => drop.test(nm(t.m)));
-    const wheel = T.filter(t => /steering_wheel/i.test(t.nn)).flatMap(t => t.p);
-    if (wheel.length) console.log(name, 'wheel bounds', ext(wheel).map(a => a.map(x => +x.toFixed(2))));
+    // Reuse the baked wheel mask. The newer hatch has no named wheel node.
+    const wheel = name === 'hatch2-cabin' ? pieces(T).find(part => {
+      const [l, h] = ext(part.flatMap(t => t.p));
+      return l[0] > 0 && l[1] > .75 && l[2] > .3 && h[2] < .5 && h[0] - l[0] > .3;
+    }) : T.filter(t => /steering_wheel/i.test(t.nn));
+    if (!wheel?.length) throw new Error('Missing steering wheel: ' + name);
+    for (const t of wheel) t.w = 3;
   }
   [lo, hi] = ext(T.flatMap(t => t.p)); let ax = null;
   if (o.wheels) { // pieces that fit inside a wheel near the ground on either side
