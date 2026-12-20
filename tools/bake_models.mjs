@@ -18,10 +18,17 @@ async function soup(id) {
 /** Connected pieces by shared position. */
 function pieces(T) { const id = new Map(), par = []; const f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, key = p => p.map(x => Math.round(x * 500)).join(), v = T.map(t => t.p.map(p => { const k = key(p); let i = id.get(k); if (i === undefined) { i = par.length; par.push(i); id.set(k, i); } return i; })); for (const t of v) { par[f(t[1])] = f(t[0]); par[f(t[2])] = f(t[0]); } const g = new Map(); T.forEach((t, i) => { const r = f(v[i][0]); (g.get(r) ?? g.set(r, []).get(r)).push(t); }); return [...g.values()]; }
 async function bake(name, T, mats, o) {
-  const drop = new RegExp(o.drop ?? '^$', 'i'), paint = new RegExp(o.paint ?? '^$', 'i'), gl = new RegExp(o.glass ?? 'glass', 'i'), nm = i => mats[i]?.getName() ?? ''; T = T.filter(t => !drop.test(nm(t.m)));
+  const drop = new RegExp(o.drop ?? '^$', 'i'), paint = new RegExp(o.paint ?? '^$', 'i'), gl = new RegExp(o.glass ?? 'glass', 'i'), nm = i => mats[i]?.getName() ?? ''; const exterior = T.filter(t => !drop.test(nm(t.m)));
+  if (!o.cabin) T = exterior;
   // turn, scale, ground
   const a = (o.ry ?? 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), rx = (o.rx ?? 0) * Math.PI / 180, R = v => { const y = v[1] * Math.cos(rx) - v[2] * Math.sin(rx), z = v[1] * Math.sin(rx) + v[2] * Math.cos(rx); return [v[0] * c + z * s, y, -v[0] * s + z * c]; }; for (const t of T) { t.p = t.p.map(R); t.n = t.n.map(R); }
-  let [lo, hi] = ext(T.flatMap(t => t.p)); const k = o.len ? o.len / (hi[2] - lo[2]) : o.h ? o.h / (hi[1] - lo[1]) : o.w ? o.w / (hi[0] - lo[0]) : o.s ?? 1, cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2; for (const t of T) t.p = t.p.map(p => [(p[0] - cx) * k, (p[1] - lo[1]) * k, (p[2] - cz) * k]);
+  let [lo, hi] = ext(exterior.flatMap(t => t.p)); const k = o.len ? o.len / (hi[2] - lo[2]) : o.h ? o.h / (hi[1] - lo[1]) : o.w ? o.w / (hi[0] - lo[0]) : o.s ?? 1, cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2; for (const t of T) t.p = t.p.map(p => [(p[0] - cx) * k, (p[1] - lo[1]) * k, (p[2] - cz) * k]);
+  // Keep the body's origin and scale so the cabin fits the existing exterior.
+  if (o.cabin) {
+    T = T.filter(t => drop.test(nm(t.m)));
+    const wheel = T.filter(t => /steering_wheel/i.test(t.nn)).flatMap(t => t.p);
+    if (wheel.length) console.log(name, 'wheel bounds', ext(wheel).map(a => a.map(x => +x.toFixed(2))));
+  }
   [lo, hi] = ext(T.flatMap(t => t.p)); let ax = null;
   if (o.wheels) { // pieces that fit inside a wheel near the ground on either side
     const big = o.wheels, W = pieces(T).map(g => { const [l, h] = ext(g.flatMap(t => t.p)); return { g, l, h, y: (l[1] + h[1]) / 2, z: (l[2] + h[2]) / 2, x: (l[0] + h[0]) / 2, d: h[1] - l[1], e: h[2] - l[2] }; }), tyre = W.filter(q => q.l[1] < .05 && q.d > big * .75 && q.d < big * 1.25 && Math.abs(q.d - q.e) < .08 * big && (o.mid || Math.abs(q.x) > hi[0] * .5)), fz = tyre.filter(q => q.z > 0), rz = tyre.filter(q => q.z <= 0);
@@ -48,7 +55,13 @@ async function bake(name, T, mats, o) {
 }
 const info = fs.existsSync(O + '/info.json') ? JSON.parse(fs.readFileSync(O + '/info.json')) : {};
 for (const [id, o] of Object.entries(opts)) { if (only.length && !only.includes(id)) continue; try {
+  if (process.env.CABINS === '1' && !/INTERIOR/.test(o.drop)) continue;
   const { T, mats } = await soup(o.src ?? id);
+  // CABINS=1 node tools/bake_models.mjs <cache> <output> sedan ...
+  if (process.env.CABINS === '1') {
+    await bake(id + '-cabin', T, mats, { ...o, cabin: true, wheels: false, lod: 0, tex: 512 });
+    continue;
+  }
   if (o.ring) { // several cars parked in a circle: split by nearest centre, then align each
     const body = mats.map((m, i) => [m.getName(), i]).filter(([n]) => /^Body/.test(n)).map(([, i]) => { const [l, h] = ext(T.filter(t => t.m === i).flatMap(t => t.p)); return [(l[0] + h[0]) / 2, (l[2] + h[2]) / 2]; });
     for (const [i, b] of body.entries()) { const G = T.filter(t => { if (/Cylinder/.test(mats[t.m].getName())) return false; const c = [0, 2].map(k => (t.p[0][k] + t.p[1][k] + t.p[2][k]) / 3); let best = 0, bd = 1e9; body.forEach((q, j) => { const d = Math.hypot(c[0] - q[0], c[1] - q[1]); if (d < bd) { bd = d; best = j; } }); return best === i; }); let xx = 0, zz = 0, xz = 0; for (const t of G) for (const p of t.p) { const x = p[0] - b[0], z = p[2] - b[1]; xx += x * x; zz += z * z; xz += x * z; } let th = .5 * Math.atan2(2 * xz, xx - zz); const dx = Math.cos(th), dz = Math.sin(th); let ry = -Math.atan2(dx, dz); if (dx * b[0] + dz * b[1] < 0 !== !!o.inward) ry += Math.PI; if (o.flip?.includes(i)) ry += Math.PI; info['car' + i] = await bake('car' + i, structuredClone(G), mats, { ...o, ry: ry * 180 / Math.PI }); } continue; }
