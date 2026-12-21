@@ -10,13 +10,13 @@ import { gltf } from '../core/assets';
 import { doorEdge, porch } from './odegaard/shell';
 import { mccFront } from './mccarty/shell';
 import { udHeads, uwHead } from './loop/heads';
-import { buildSae, SAE_CENTER, SAE_ID } from './sae';
+import { buildSae, SAE_CENTER, SAE_ID, SAE_SURROUND_IDS } from './sae';
 import type { Terrain } from './types';
 
 const P = (l: typeof LAYERS[number]) => PLAIN + layer(l);
 const BRICK: V3 = [186, 138, 104];
 /** OSM-derived building ids replaced entirely by a model here. */
-export const REPLACED = [4377, SAE_ID, /* the Loop's street entrances */ 3846, 4118];
+export const REPLACED = [4377, SAE_ID, ...SAE_SURROUND_IDS, /* the Loop's street entrances */ 3846, 4118];
 export interface Landmark { name: string; x: number; z: number; r: number; obj: THREE.Object3D; col: Col; far: number }
 
 export function archMesh(g: Geo, mat: THREE.Material, shadow: boolean | 'exact' = true) {
