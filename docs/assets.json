@@ -307,7 +307,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as sedan-cabin.glb"
  },
  {
   "id": "sedan2",
@@ -318,7 +318,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as sedan2-cabin.glb"
  },
  {
   "id": "wagon",
@@ -329,7 +329,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as wagon-cabin.glb"
  },
  {
   "id": "pickup",
@@ -340,7 +340,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as pickup-cabin.glb"
  },
  {
   "id": "hatch",
@@ -351,7 +351,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as hatch-cabin.glb"
  },
  {
   "id": "hatch2",
@@ -362,7 +362,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as hatch2-cabin.glb"
  },
  {
   "id": "van",
@@ -373,7 +373,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as van-cabin.glb"
  },
  {
   "id": "ambulance",
@@ -384,7 +384,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as ambulance-cabin.glb"
  },
  {
   "id": "police",
@@ -395,7 +395,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as police-cabin.glb"
  },
  {
   "id": "bus",
@@ -527,7 +527,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as boxtruck-cabin.glb"
  },
  {
   "id": "compact",
@@ -538,7 +538,7 @@
   "authors": [
    "Daniel Zhabotinsky"
   ],
-  "changes": "simplified, textures resized"
+  "changes": "simplified, textures resized; interior exported separately as compact-cabin.glb"
  },
  {
   "id": "bin",

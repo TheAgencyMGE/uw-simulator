@@ -11,6 +11,10 @@ for k, v in J('public/assets/sky/sky.json').items():
     r = json.load(urllib.request.urlopen(urllib.request.Request('https://api.polyhaven.com/info/' + v['src'], headers={'User-Agent': 'uw-sim-data-fetch/0.1'}), timeout=30))
     ph.append({'id': v['src'], 'use': 'sky ' + k, 'source': 'https://polyhaven.com/a/' + v['src'], 'license': 'CC0 1.0', 'authors': list(r['authors'])})
 mods = [{'id': q['id'], 'use': 'model', 'title': q['name'], 'source': q['url'].replace('/none-', '/'), 'license': 'CC BY 4.0', 'authors': [q['author']], 'changes': 'simplified, repainted, markings removed' if q['id'] in ('jet', 'hawk') else 'simplified, textures resized'} for q in J('tools/models.json') if q['id'] in x or q['id'] in ('chute', 'balloon') or (q['id'] == 'carpack' and any(i.startswith('car') and i[3:].isdigit() for i in x))]
+for model in mods:
+    cabin = model['id'] + '-cabin'
+    if cabin in x:
+        model['changes'] += '; interior exported separately as ' + cabin + '.glb'
 mods.append({'id': 'blade', 'use': 'ODM gear blades', 'title': 'Low poly sword 903', 'source': 'https://opengameart.org/content/3d-swords-lowpol-cc0', 'license': 'CC0 1.0', 'authors': ['CC0 Game Assets'], 'changes': 'Draco compression removed'})
 mods.append({'id': 'husk', 'use': 'Husk the dog', 'title': 'Animated Dog, Shiba Inu', 'source': 'https://sketchfab.com/3d-models/9abfce885a834399b2c3ccaed51cd474', 'license': 'CC BY 4.0', 'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/', 'authors': ['quander'], 'changes': 'simplified, repainted as a husky, fur, collar and walking added (tools/husk_coat.py, tools/husk_mesh.mjs, src/pals/dog.ts)'})
 snd = [{'id': q['file'].replace('File:', ''), 'use': 'sound ' + ', '.join(q['used']), 'source': q['page'], 'license': q['license'], 'licenseUrl': q.get('licenseUrl'), 'authors': [q['author']], 'changes': 'trimmed, levelled, converted to MP3'} for q in J('docs/sounds.json')]
@@ -37,4 +41,4 @@ other = [
 W('docs/assets.json', ph + mods + snd + art + other, indent=1)
 t = lambda L: [{k: q[k] for k in ('id', 'title', 'authors', 'license', 'source') if q.get(k)} for q in L]
 W('public/assets/credits.json', {'polyhaven': t(ph), 'models': t(mods), 'sounds': t(snd), 'art': t(art), 'other': t(other)}, separators=(',', ':'))
-print(len(ph), 'Poly Haven', len(mods), 'models', len(snd), 'sounds', len(art), 'paintings'); print('files without a record:', x - {q['id'] for q in mods} - {i for i in x if i[3:].isdigit()}, have - {q['id'] for q in ph})
+print(len(ph), 'Poly Haven', len(mods), 'models', len(snd), 'sounds', len(art), 'paintings'); print('files without a record:', x - {q['id'] + suffix for q in mods for suffix in ('', '-cabin')} - {i for i in x if i[3:].isdigit()}, have - {q['id'] for q in ph})

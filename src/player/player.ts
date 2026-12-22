@@ -4,6 +4,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { G, angDiff, clamp, damp, lerp } from '../core/ctx';
 import { CG, grp } from '../world/world';
 import { Person } from '../npc/chars';
+import { driverEye, showCabin } from '../vehicles/cabin';
 import { Flip, endPose, tuck, wallPose } from '../vehicles/ride';
 
 const H = .56, R = .28, FOOT = H + R; // capsule half height, radius, centre-to-foot
@@ -94,13 +95,35 @@ export class Player {
   }
   hideBody = false; /** Speed scale on foot: a goose on your heels makes it less than 1. */ pace = 1;
   surface(): string { const w = G.world, c = w.chunkOf(this.p.x, this.p.z); if (!c || this.p.y > w.T.at(this.p.x, this.p.z) + .6) return 'hard'; for (const a of c.data.a ?? []) if ('LWSD'.includes(a.k) && inP(this.p.x, this.p.z, a.p)) { for (const r of c.data.r ?? []) if (near(this.p.x, this.p.z, r.p, r.w / 2)) return 'hard'; return a.k === 'D' ? 'dirt' : 'grass'; } return 'hard'; }
+  private drivingGroup?: THREE.Group;
+  private lastCarYaw = 0;
   camera(dt: number) {
     const I = G.input, l = I.look(), c = G.cam; if (!this.frozen || G.ui.photoMode) { this.cy -= l.x; this.cp = clamp(this.cp + l.y, this.first ? -1.25 : -.6, 1.25); } if (this.cy > Math.PI) this.cy -= 6.2832; if (this.cy < -Math.PI) this.cy += 6.2832;
     if (I.wheel && !this.frozen) { this.want = clamp(this.want * (1 + I.wheel * .13), 1.4, 11); } if (I.consume('cam')) { this.first = !this.first; } const veh = this.mode === 'vehicle' ? G.veh.cur : undefined;
-    const tgt = new THREE.Vector3(), hb = this.person.bones.Head; if (this.first) { if (veh?.seat) tgt.copy(veh.seat).add(new THREE.Vector3(0, .62, 0)); else tgt.set(this.vis.x + Math.sin(this.yaw) * .12, this.mode === 'sit' ? this.vis.y + 1.2 : this.vis.y + 1.62 * (G.s.look.h ?? 1), this.vis.z + Math.cos(this.yaw) * .12); } else if (veh) tgt.set(veh.pos.x, veh.pos.y + veh.camH, veh.pos.z); else tgt.set(this.vis.x, this.vis.y + (this.mode === 'sit' ? 1.15 : 1.52), this.vis.z); void hb;
+    const tgt = new THREE.Vector3();
+    const car = veh?.kind === 'car' ? veh : undefined;
+    if (car) showCabin(car, this.first, G.veh.dr.steeringAngle);
+    if (car && this.first) {
+      driverEye(car, tgt);
+      if (this.drivingGroup !== car.group) {
+        this.cy = car.yaw + Math.PI;
+        this.cp = .14;
+      } else this.cy += angDiff(this.lastCarYaw, car.yaw);
+      this.drivingGroup = car.group;
+      this.lastCarYaw = car.yaw;
+      this.cd = 0;
+    } else {
+      this.drivingGroup = undefined;
+      if (this.first) tgt.set(this.vis.x + Math.sin(this.yaw) * .12, this.mode === 'sit' ? this.vis.y + 1.2 : this.vis.y + 1.62 * (G.s.look.h ?? 1), this.vis.z + Math.cos(this.yaw) * .12); else if (veh) tgt.set(veh.pos.x, veh.pos.y + veh.camH, veh.pos.z); else tgt.set(this.vis.x, this.vis.y + (this.mode === 'sit' ? 1.15 : 1.52), this.vis.z);
+    }
     this.head.lerp(tgt, veh || this.first || G.ss.flying ? 1 : damp(22, dt)); if (this.head.distanceTo(tgt) > 3) this.head.copy(tgt);
     if (G.ss.flying && !G.ss.aloft && !I.rmb && Math.abs(l.x) < .0005) { this.idleLook += dt; if (this.idleLook > .9) { this.cy += angDiff(this.cy, G.ss.yaw + Math.PI + .62) * damp(2, dt); this.cp += (.2 - this.cp) * damp(1.2, dt); } } else if (veh && !this.first && !I.rmb && Math.abs(l.x) < .0005 && Math.abs(veh.speed) > 3) { this.idleLook += dt; if (this.idleLook > 1.1) this.cy += angDiff(this.cy, veh.yaw + (veh.speed < -1 ? 0 : Math.PI)) * damp(2.6, dt); } else this.idleLook = 0;
     const w = this.first ? 0 : veh ? veh.camD * (this.want / 4.2) : G.ss.flying ? Math.max(5.4, this.want) : this.want, cp = Math.cos(this.cp), dir = new THREE.Vector3(Math.sin(this.cy) * cp, Math.sin(this.cp), Math.cos(this.cy) * cp); let d = w;
+    if (car && this.first) {
+      // Apply the body's pitch and bank without counting steering twice.
+      const localYaw = this.cy - car.yaw;
+      dir.set(Math.sin(localYaw) * cp, Math.sin(this.cp), Math.cos(localYaw) * cp).applyQuaternion(car.group.quaternion);
+    }
     const from = this.head.clone(); if (!this.first && !veh) { const sh = .34; from.x += Math.cos(this.cy) * sh * (this.mode === 'sit' ? 0 : 1); from.z -= Math.sin(this.cy) * sh * (this.mode === 'sit' ? 0 : 1); }
     if (w > 0) { const mask = CG.TERRAIN | CG.BUILD, h = G.phys.castShape({ x: from.x, y: from.y, z: from.z }, { x: 0, y: 0, z: 0, w: 1 }, dir, new G.R.Ball(.16), 0, w, true, undefined, grp(CG.CHAR, mask)); if (h) d = Math.max(.35, h.time_of_impact - .05); }
     this.cd = d < this.cd ? lerp(this.cd, d, damp(30, dt)) : lerp(this.cd, d, damp(5, dt)); if (this.cd > d + .02 && d < w) this.cd = d; c.position.copy(from).addScaledVector(dir, this.cd); c.position.y = Math.max(c.position.y, G.world.T.at(c.position.x, c.position.z) + .25);

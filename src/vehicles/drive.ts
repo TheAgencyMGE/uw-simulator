@@ -15,6 +15,7 @@ import { Wild } from './wild';
 const V3 = THREE.Vector3;
 export class Drive {
   /** The secret car drives by its own rules. */ wild = new Wild();
+  get steeringAngle() { return this.steer; }
   private steer = 0; private pitch = 0; private roll = 0; private up = new V3(); private vy = -2; private hit = 0; wheel = 0; private flip = new Flip(); private air = 0; private off = new V3();
   start(r: Ride) { this.wild.stop(); this.steer = this.pitch = this.roll = this.wheel = this.hit = 0; this.vy = -2; this.up.copy(r.pos); this.flip.reset(); this.air = 0; }
   /** What goes out to other players. */
