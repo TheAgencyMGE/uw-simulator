@@ -6,6 +6,8 @@ import { U } from '../world/materials';
 export interface Model { name: string; parts: { g: THREE.BufferGeometry; m: THREE.MeshStandardMaterial }[]; size: THREE.Vector3; min: THREE.Vector3 }
 export const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<Model>>(); export const loaded = new Map<string, Model>();
+/** A failed load is dropped from its cache, so a later call can try again once the network is back. Callers that ask while it is still loading share the one request. */
+function forget<T>(m: Map<string, Promise<T>>, n: string, p: Promise<T>) { p.catch(() => { if (m.get(n) === p) m.delete(n); }); }
 /** Quantised attributes become floats so node transforms can be baked in. */
 function flt(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) { const o = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) o[i * a.itemSize + c] = a.getComponent(i, c); return new THREE.BufferAttribute(o, a.itemSize); }
 export function loadModel(n: string): Promise<Model> {
@@ -15,7 +17,7 @@ export function loadModel(n: string): Promise<Model> {
       f.scene.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) if (m.geometry.attributes[k]) g.setAttribute(k, flt(m.geometry.attributes[k] as THREE.BufferAttribute)); g.setIndex(m.geometry.index); g.applyMatrix4(m.matrixWorld); g.computeBoundingBox(); g.computeBoundingSphere(); bb.union(g.boundingBox!); const mt = m.material as THREE.MeshStandardMaterial; if (mt.transparent || mt.alphaTest) { mt.transparent = false; mt.alphaTest = .4; mt.depthWrite = true; mt.side = THREE.DoubleSide; } parts.push({ g, m: mt }); });
       const c = bb.getCenter(new THREE.Vector3()); for (const q of parts) { q.g.translate(-c.x, -bb.min.y, -c.z); q.g.computeBoundingBox(); q.g.computeBoundingSphere(); }
       const r = { name: n, parts, size: bb.getSize(new THREE.Vector3()), min: bb.min }; loaded.set(n, r); return r;
-    }); cache.set(n, p);
+    }); cache.set(n, p); forget(cache, n, p);
   } return p;
 }
 
@@ -54,6 +56,6 @@ export function loadBaked(n: string): Promise<Baked> {
       let hi!: THREE.BufferGeometry, lo: THREE.BufferGeometry | undefined, map!: THREE.Texture, ax: number[] | undefined; f.scene.updateMatrixWorld(true);
       f.scene.traverse(o => { const me = o as THREE.Mesh; if (!me.isMesh) return; ax ??= (me.material as THREE.Material).userData.ax; const s = me.geometry, g = new THREE.BufferGeometry(); g.setAttribute('position', flt(s.attributes.position as THREE.BufferAttribute)); g.setAttribute('normal', flt(s.attributes.normal as THREE.BufferAttribute)); g.setAttribute('uv', flt(s.attributes.uv as THREE.BufferAttribute)); g.setAttribute('aB', flt(s.attributes.color as THREE.BufferAttribute)); g.setIndex(s.index); g.applyMatrix4(me.matrixWorld); g.computeBoundingBox(); g.computeBoundingSphere(); map = (me.material as THREE.MeshStandardMaterial).map!; if (me.name.startsWith('lod') || me.parent?.name === 'lod') lo = g; else hi = g; });
       map.anisotropy = 4; if (ax && hi.boundingBox!.max.x > .7) { trueWheels(hi, ax); if (lo?.index) trueWheels(lo, ax); } const size = hi.boundingBox!.getSize(new THREE.Vector3()), r: Baked = { name: n, g: hi, lod: lo, map, ax, size, m: bakedMat(map, ax, size.z / 2, false), roll: bakedMat(map, ax, size.z / 2, true, Math.min(size.x, 2.6)) }; baked.set(n, r); return r;
-    }); bk.set(n, p);
+    }); bk.set(n, p); forget(bk, n, p);
   } return p;
 }
