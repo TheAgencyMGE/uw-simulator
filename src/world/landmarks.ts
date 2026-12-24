@@ -5,13 +5,13 @@ import { SHADOW_ONLY } from '../core/lod';
 import { PLAIN, SID, layer, type LAYERS } from './spec';
 import { Kit, KM } from './kit';
 import { gltf } from '../core/assets';
-import { buildSae, SAE_CENTER, SAE_ID } from './sae';
+import { buildSae, SAE_CENTER, SAE_ID, SAE_SURROUND_IDS } from './sae';
 import type { Terrain } from './types';
 
 const P = (l: typeof LAYERS[number]) => PLAIN + layer(l);
 const GRANITE: V3 = [168, 164, 156], BRICK: V3 = [186, 138, 104];
 /** OSM-derived building ids replaced entirely by a model here. */
-export const REPLACED = [4377, SAE_ID];
+export const REPLACED = [4377, SAE_ID, ...SAE_SURROUND_IDS];
 export interface Landmark { name: string; x: number; z: number; r: number; obj: THREE.Object3D; col: Col; far: number }
 
 export function archMesh(g: Geo, mat: THREE.Material, shadow: boolean | 'exact' = true) {
