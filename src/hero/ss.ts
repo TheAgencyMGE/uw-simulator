@@ -144,12 +144,15 @@ export class SS {
   }
   /** Prompts while he is around. Returns true when nothing else may be offered. */
   prompts(L: { label: string; go: () => void; d: number; key?: 'ride' | 'use' }[]) {
-    if (this.flying) { if (this.aloft && this.wantDown) { L.push({ label: 'Head back down', d: 0, go: () => this.wantDown?.(null) }, { label: 'Fly somewhere', d: 1, key: 'ride', go: () => void G.ui.pickPlace('Where to?', 'Fly').then(p => { if (p) this.wantDown?.(this.resolve(p)); }) }); } return true; }
+    if (this.flying) { if (this.aloft && this.wantDown) { L.push({ label: 'Head back down', d: 0, go: () => this.wantDown?.(null) }, { label: 'Fly somewhere', d: 1, key: 'ride', go: () => void this.pickFlight() }); } return true; }
     if (this.on && !this.busy && this.dist() < 3 && Math.abs(this.pl.y - this.p.y) < 2) L.push({ label: 'Talk to Siddarth', d: this.dist() - 1.4, go: () => void this.script(() => this.talk()) }); return false;
   }
   /** A point inside a building becomes its front door. */
   private resolve(p: Place): Place { const b = G.world.reg.find(r => r.named && Math.hypot(r.x - p.x, r.z - p.z) < Math.sqrt(r.area) * .5), d = b && (b.entrances.find(e => e.main) ?? b.entrances[0]); const l = b && d ? Math.hypot(d.x - b.x, d.z - b.z) || 1 : 1; return b && d ? { x: d.x + (d.x - b.x) / l * 2, z: d.z + (d.z - b.z) / l * 2, n: p.n === 'your pin' ? b.name : p.n } : p; }
   private place(n: string): Place | null { const q = G.world.meta.places.find(p => p.n.toLowerCase() === n); if (q) return { x: q.x, z: q.z, n: q.n }; const b = G.world.reg.find(r => r.named && (r.name.toLowerCase() === n || r.aliases.some(a => a.toLowerCase() === n))); if (b) return this.resolve({ x: b.x, z: b.z, n: b.name }); return null; }
+  /** Same map picker as the Fly option: choose a place, then keep going there from the hover. */
+  private picking = false;
+  private async pickFlight() { if (this.picking || !this.wantDown) return; this.picking = true; try { const P = G.player, q = await G.ui.pickPlace('Where to?', 'Fly'); if (!this.wantDown) return; if (!q) { this.say('Changed your mind? The sky is not going anywhere.'); return; } const p = this.resolve(q); if (Math.hypot(p.x - P.p.x, p.z - P.p.z) < 18) { this.say(`${p.n === 'your pin' ? 'That' : p.n} is right there. I will not enable this.`); return; } this.say(p.n === 'your pin' ? 'Hold on tight.' : `${p.n}. Hold on tight.`); this.wantDown(p); } finally { this.picking = false; } }
 
   // ---------------- conversation
   private async talk() {

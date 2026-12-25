@@ -152,7 +152,7 @@ export class Vehicles {
   update(dt: number) {
     const r = this.cur, I = G.input, P = G.player;
     if (r) this.small(r, dt);
-    if (I.consume('ride') && !P.frozen) { if (r) this.leave(); else if (P.mode === 'foot') { const n = this.nearest(); if (n) n.go(); else this.enter('board', '#7a3b2e', P.p.x, P.p.z, P.yaw); } }
+    if (!G.ss.flying && I.consume('ride') && !P.frozen) { if (r) this.leave(); else if (P.mode === 'foot') { const n = this.nearest(); if (n) n.go(); else this.enter('board', '#7a3b2e', P.p.x, P.p.z, P.yaw); } }
     this.dr.wild.smash.update(dt); this.sig?.update(dt); this.trafficUpdate(dt); this.drawPools();
   }
   /** Riding along a wall after a jump: n points out of the wall, side is 1 when it is on the left, spent remembers walls used since touching the ground. */
