@@ -27,6 +27,7 @@ const COURSE: [number, number, number, number, number, number?][] = [
   [0, 25.5, 4.55, .6, 2.6], [0, 29, 4.55, .6, 2.6], [0, 32.5, 4.55, 2, 2], [0, 34.3, 5.9, 1.6, 1.6],
 ];
 const CHECK = [0, 3, 5, 9], BASE = [-121, 520] as const;
+export function huskCheck(p: THREE.Vector3, ground: boolean, top: THREE.Vector3, cp: number): 'back' | 'gone' | null { const d = Math.hypot(p.x - BASE[0], p.z - BASE[1] - 16); return d > 40 ? 'gone' : ground && p.y < top.y - 1.4 && d < 26 && cp > 0 ? 'back' : null; }
 class Course {
   g = new THREE.Group(); private cols: ReturnType<typeof G.phys.createCollider>[] = []; ball = new THREE.Mesh(new THREE.SphereGeometry(.11, 20, 14), new THREE.MeshStandardMaterial({ color: '#c8e23a', roughness: .9, emissive: '#3a4a00' })); cp = 0; tops: THREE.Vector3[] = [];
   build() {
@@ -46,7 +47,7 @@ const KINDS = [['bookish', 'We keep a spreadsheet of every squirrel on campus. Y
 const kindOf = (n: string) => { let h = 7; for (const c of n) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 4; };
 
 export class Errands {
-  private marks: THREE.Object3D[] = []; /** Husk and Bob as they wait at their errand spots. */ private stand: { husk?: DogBody; bob?: BobBody; table?: THREE.Object3D } = {}; private course = new Course(); private husk = false; private bob = { on: false, got: [] as string[], asked: new Set<string>(), meet: [] as { p: Person; x: number; z: number; tx: number; tz: number }[], end: 0 };
+  private marks: THREE.Object3D[] = []; /** Husk and Bob as they wait at their errand spots. */ private stand: { husk?: DogBody; bob?: BobBody; table?: THREE.Object3D } = {}; private course = new Course(); husk = false; private bob = { on: false, got: [] as string[], asked: new Set<string>(), meet: [] as { p: Person; x: number; z: number; tx: number; tz: number }[], end: 0 };
   // Jerimiah
   private jer = { stage: 0, dog: null as DogBody | null, gf: null as Person | null, guard: null as Person | null, gi: 0, gx: 0, gz: 0, gy: 0, gate: null as THREE.Mesh | null, gateCol: null as ReturnType<typeof G.phys.createCollider> | null, car: false, drive: null as null | { g: THREE.Group; free: () => void; t: number; x: number; z: number; v: number; yaw: number }, kicked: 0 };
   async init() {
@@ -84,13 +85,14 @@ export class Errands {
 
   // ---------------- Husk
   private huskGo() {
-    if (this.husk) { this.husk = false; this.course.clear(); G.ui.toast('The ball can wait.', 'note'); return; }
+    if (this.husk) { void this.huskQuit(); return; }
     this.husk = true; this.course.build(); G.ui.banner("Husk's ball", 'It is on top of that tower of junk. Wall run along the blue wall. The tall steps are easier with a backflip (hold X as you jump).');
   }
+  async huskQuit(land = false) { if (!this.husk) return; this.husk = false; const P = G.player, y = G.world.T.at(P.p.x, P.p.z), up = land && P.mode === 'foot' && P.p.y > y + 1.4; if (up) await G.ui.fade(true); this.course.clear(); if (up) P.teleport(P.p.x, y, P.p.z); G.ui.toast('The ball can wait.', 'note'); if (up) await G.ui.fade(false); }
   private huskStep() {
     const C = this.course, P = G.player, p = P.p; if (!C.tops.length) return;
     for (const i of CHECK) if (i > C.cp && Math.hypot(p.x - C.tops[i].x, p.z - C.tops[i].z) < 2.4 && Math.abs(p.y - C.tops[i].y) < .5 && P.ground) { C.cp = i; G.snd.ui('found'); G.ui.toast('Checkpoint', 'note'); }
-    const t = C.tops[C.cp]; if (P.ground && p.y < t.y - 1.4 && Math.hypot(p.x - BASE[0], p.z - BASE[1] - 16) < 26 && C.cp > 0) { P.teleport(t.x, t.y + .9, t.z, 0); G.ui.toast('Back to the checkpoint', 'note'); }
+    const t = C.tops[C.cp], at = huskCheck(p, P.ground, t, C.cp); if (at === 'gone') { void this.huskQuit(); return; } if (at === 'back') { P.teleport(t.x, t.y + .9, t.z, 0); G.ui.toast('Back to the checkpoint', 'note'); }
     C.ball.rotation.y += .03; if (p.distanceTo(C.ball.position) < 1.3) { this.husk = false; C.clear(); const r = G.econ.reward('husk', ''); G.ui.banner('Got the ball!', r.first ? 'Husk will lose his mind. Throw it for him next time you see him.' : 'Got it again.'); void G.game.save(); }
   }
 
