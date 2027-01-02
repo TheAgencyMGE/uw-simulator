@@ -14,13 +14,13 @@ export function classicArch(uni: Record<string, THREE.IUniform>, cols: number, r
   m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uni);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec4 aA;attribute vec2 aF;attribute vec4 aC;varying vec2 vU;flat varying vec4 vA;flat varying vec2 vF;varying vec3 vC;varying vec3 vWP;varying vec3 vWN;`)
+attribute vec4 aA;attribute vec2 aF;attribute vec4 aC;varying vec2 vU;flat varying vec4 vA;flat varying vec2 vF;varying vec3 vC;varying vec3 vWP,vWR;varying vec3 vWN;`)
         .replace('#include <fog_vertex>', `#include <fog_vertex>
-vU=uv;vA=aA;vF=aF;vC=pow(aC.rgb,vec3(2.2));vC=mix(vec3(dot(vC,vec3(.3,.59,.11))),vC,.9);vWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normal;`);
+vU=uv;vA=aA;vF=aF;vC=pow(aC.rgb,vec3(2.2));vC=mix(vec3(dot(vC,vec3(.3,.59,.11))),vC,.9);vWP=(modelMatrix*vec4(transformed,1.)).xyz;vWR=(modelViewMatrix*vec4(transformed,1.)).xyz*mat3(viewMatrix);vWN=normal;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray;
 uniform sampler2DArray uArr,uNArr;uniform sampler2D uSign;uniform vec3 uAvg[${LAYERS.length}];uniform float uTile[${LAYERS.length}];uniform highp sampler2D uSty;vec4 sty(int i,int k){return texelFetch(uSty,ivec2(k,i),0);}uniform float uNight,uWet,uTime;
-varying vec2 vU;flat varying vec4 vA;flat varying vec2 vF;varying vec3 vC;varying vec3 vWP;varying vec3 vWN;
+varying vec2 vU;flat varying vec4 vA;flat varying vec2 vF;varying vec3 vC;varying vec3 vWP,vWR;varying vec3 vWN;
 float gRough;vec3 gEmis,gN;
 const vec3 FG[12]=vec3[12](vec3(.95),vec3(.95),vec3(.02),vec3(.95,.68,.08),vec3(.72,.03,.03),vec3(.78,.52,.16),vec3(.05,.52,.47),vec3(.9,.16,.42),vec3(.2,.06,.42),vec3(.03,.34,.12),vec3(.04,.14,.55),vec3(.92,.3,.04)); // lettering, in the order of avedata.ts
 ${NOISE}
@@ -34,9 +34,9 @@ vec3 room(vec2 p,vec3 d,float bw,float fh,float id){ // interior mapping
  if(k==t.z&&q.y<1.1+h*.5&&h21(vec2(floor(q.x*1.1),id))>.45)c*=.35;return c*(1.-.1*q.z);}
 `).replace('#include <map_fragment>', `
 {
- vec3 N=normalize(vWN);vec3 dpx=dFdx(vWP),dpy=dFdy(vWP);vec2 dux=dFdx(vU),duy=dFdy(vU);float det=dux.x*duy.y-duy.x*dux.y;det=abs(det)<1e-12?1e-12:det;
+ vec3 N=normalize(vWN);vec3 dpx=dFdx(vWR),dpy=dFdy(vWR);vec2 dux=dFdx(vU),duy=dFdy(vU);float det=dux.x*duy.y-duy.x*dux.y;det=abs(det)<1e-12?1e-12:det;
  vec3 Tg=normalize((dpx*duy.y-dpy*dux.y)/det+vec3(1e-9)),Bg=normalize((dpy*dux.x-dpx*duy.x)/det+vec3(1e-9));
- int sid=int(vA.z+.5);vec3 base=vC;gEmis=vec3(0.);gRough=.9;gN=N;int lay=sid>=${PLAIN}?sid-${PLAIN}:(sid<${SID.length}?int(sty(sid,2).x+.5):7);float texAmt=1.,bump=1.;vec3 vd=normalize(vWP-cameraPosition);
+ int sid=int(vA.z+.5);vec3 base=vC;gEmis=vec3(0.);gRough=.9;gN=N;int lay=sid>=${PLAIN}?sid-${PLAIN}:(sid<${SID.length}?int(sty(sid,2).x+.5):7);float texAmt=1.,bump=1.;vec3 vd=normalize(vWR);
  bool glass=false;float ao=1.;
  if(sid<${SID.length}){
   vec4 a=sty(sid,0),b=sty(sid,1);float st=sty(sid,2).y,L=vA.x,fh=vA.y,nb=(L<a.y+.9||a.x>20.)?0.:max(1.,floor(L/a.x+.5));float fi=floor(vU.y/fh);

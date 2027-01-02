@@ -27,7 +27,7 @@ export class Weather {
   }
   get s(): StormState | null { return G.net.on ? G.net.storm : this.solo.s; }
   /** Could the lightning take the player right now? */
-  open() { const P = G.player; return G.playing && !this.leg && !this.M.mine && !this.M.away && !room() && !G.loop?.on && !G.game.scene && !G.ui.blocking && !G.rag.down && !G.race.mine && !G.trials.run && !G.royale.on && !G.titan.on && !G.mog.on && !G.chess.on && !G.undead.on && !G.ss.flying && !G.duel?.hidden && !G.kitchen?.on && !G.foot?.on && !G.barber?.sit && !G.transit?.wire() && (P.mode === 'foot' || P.mode === 'vehicle' || P.mode === 'sit'); }
+  open() { const P = G.player; return G.playing && !this.leg && !this.M.mine && !this.M.away && !G.trip.at && !G.trip.busy && !room() && !G.loop?.on && !G.game.scene && !G.ui.blocking && !G.rag.down && !G.race.mine && !G.trials.run && !G.royale.on && !G.titan.on && !G.mog.on && !G.chess.on && !G.undead.on && !G.ss.flying && !G.duel?.hidden && !G.kitchen?.on && !G.foot?.on && !G.barber?.sit && !G.transit?.wire() && (P.mode === 'foot' || P.mode === 'vehicle' || P.mode === 'sit'); }
   /** Nothing overhead: a roof or a branch keeps the lightning off. */
   private clear() { const p = G.player.p; return !G.phys.castRay(new G.R.Ray({ x: p.x, y: p.y + 1.9, z: p.z }, { x: 0, y: 1, z: 0 }), 260, true, undefined, grp(CG.CHAR, CG.TERRAIN | CG.BUILD)); }
   /** Whether the thrown body can bump into things. */

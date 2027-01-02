@@ -1,4 +1,4 @@
-/** The phone. Every app fits its screen: long lists turn pages instead of scrolling. */
+/** The phone. Apps longer than the screen scroll, with a bar of their own at the edge. */
 import { COURSES, fmt } from '../game/trials';
 import { SPOTS } from '../mission/errands';
 import { JOBS, RESPRAY, SHOP, type Item } from '../game/econ.data';
@@ -14,7 +14,7 @@ import type { UI } from './ui';
 import { face, invite } from './social';
 import { ROW } from '../game/barbershop';
 import { SIGN } from '../../server/pizza.js';
-import { btn, h, esc, miles, paged } from './dom';
+import { btn, h, esc, miles, rail } from './dom';
 import type { Input } from '../core/input';
 import type { Clip } from '../game/clips';
 import { handScreen } from '../player/handset';
@@ -46,7 +46,7 @@ const FEED: [string, string, string, number][] = [['Maya Okafor', 'roommate said
 const ago = (t: number) => { const d = G.s.day * 24 + G.s.hour - t; return d < 1 ? 'just now' : d < 24 ? `${d | 0} h ago` : d < 480 ? `${(d / 24) | 0} d ago` : 'a while ago'; };
 
 export class Phone {
-  el: HTMLElement | null = null; app = ''; private pg: Record<string, number> = {}; private tab = ''; /** The photo or clip about to be posted. */ private pick?: { img: string; clip?: Clip; tags: string[] }; constructor(private ui: UI) { }
+  el: HTMLElement | null = null; app = ''; /** How far down each app was left. */ private pg: Record<string, number> = {}; private bar?: () => void; private tab = ''; /** The photo or clip about to be posted. */ private pick?: { img: string; clip?: Clip; tags: string[] }; constructor(private ui: UI) { }
   open(app = '') {
     if (!this.el) {
       const m = this.ui.modal('phone', () => { const e = this.el!; this.el = null; this.app = ''; this.pick = undefined; handScreen(); e.querySelectorAll('video').forEach(v => v.pause()); e.classList.add('away'); e.inert = true; this.ui.root.append(e); setTimeout(() => e.remove(), 260); }); m.classList.add('clear'); m.onclick = e => { if (e.target === m) this.ui.close(); };
@@ -55,23 +55,25 @@ export class Phone {
   }
   /** Keys while the phone is out: down puts it away, W A S D and the other arrows move, Backspace goes back. True when used. */
   key(e: KeyboardEvent, typing: boolean) {
-    if (e.code === 'ArrowDown') { if (!e.repeat) this.ui.close(); return true; } if (typing) return false; const d = this.app ? 1 : 4, k = ({ ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1, ArrowUp: -d, KeyW: -d, KeyS: d } as Record<string, number>)[e.code];
+    if (e.code === 'ArrowDown') { if (this.roll(1)) return true; if (!e.repeat) this.ui.close(); return true; } if (e.code === 'ArrowUp' && this.roll(-1)) return true; if (typing) return false; const d = this.app ? 1 : 4, k = ({ ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1, ArrowUp: -d, KeyW: -d, KeyS: d } as Record<string, number>)[e.code];
     if (k) { this.step(k); return true; } if (e.code === 'Backspace') { this.back(); return true; } if (e.code === G.input.keys.use && document.activeElement instanceof HTMLButtonElement) { document.activeElement.click(); return true; } return false;
   }
+  /** Moves an app that is longer than the screen. False when it fits, so the key can do its other job. */
+  private roll(d: number) { const b = this.el?.querySelector<HTMLElement>('.ab'); if (!b || !this.app) return false; const S = b.scrollHeight - b.clientHeight; if (S < 3) return false; if (d > 0 ? b.scrollTop >= S - 2 : b.scrollTop <= 1) return true; b.scrollBy({ top: d * 130, behavior: 'smooth' }); return true; }
   private was = [0, 0];
   pad(I: Input) { if (I.consume('emote')) { this.ui.close(); return; } if (I.consume('horn')) this.step(-1); if (I.consume('light')) this.step(1); if (I.consume('phone')) this.step(this.app ? -1 : -4); const x = Math.round(I.pad.x), y = Math.round(I.pad.y); if (x && !this.was[0]) this.step(x); if (y && !this.was[1]) this.step(y * (this.app ? 1 : 4)); this.was = [x, y]; }
-  private step(d: number) { const L = [...this.el!.querySelectorAll<HTMLElement>(this.app ? '.scr button:not(:disabled),input' : '.ic button')].filter(q => q.offsetParent), i = L.indexOf(document.activeElement as HTMLElement); if (!L.length) return; const n = i < 0 ? 0 : (i + d + L.length) % L.length; L[n].focus({ preventScroll: true }); G.player.handset.poke(); }
+  private step(d: number) { const L = [...this.el!.querySelectorAll<HTMLElement>(this.app ? '.scr button:not(:disabled),input' : '.ic button')].filter(q => q.offsetParent), i = L.indexOf(document.activeElement as HTMLElement); if (!L.length) return; const n = i < 0 ? 0 : (i + d + L.length) % L.length; L[n].focus({ preventScroll: true }); L[n].scrollIntoView({ block: 'nearest' }); G.player.handset.poke(); }
   go(app: string, quiet = false) {
     const a = APPS[app]; if (a?.out) { this.ui.close(); a.out(this.ui); return; } this.app = app; if (!quiet) G.player.handset.poke(); handScreen(a?.ac, a?.bg); const s = G.s, scr = h('div', 'scr' + (a ? ' app-' + app : ' home')), b = h('div', 'ab'), sb = h('div', 'sb'), sg = h('span', 'sig'); if (a) scr.style.cssText = `--bg:${a.bg};--fg:${a.fg};--ac:${a.ac}`; const bars = !G.net.on ? 0 : G.net.lost ? 1 : G.net.ping < 90 ? 4 : G.net.ping < 180 ? 3 : 2;
     sg.innerHTML = `<svg viewBox="0 0 44 12" width="44" height="12" aria-hidden="true">${[0, 1, 2, 3].map(i => `<rect x="${i * 4.5}" y="${9 - i * 3}" width="3" height="${3 + i * 3}" rx="1" fill="currentColor" opacity="${i < bars ? 1 : .3}"/>`).join('')}<rect x="22.500" y=".7" width="18" height="10.600" rx="3" fill="none" stroke="currentColor" opacity=".6"/><rect x="24.200" y="2.400" width="${(14.6 * (1 - (s.hour % 24) / 30)).toFixed(1)}" height="7.200" rx="1.600" fill="currentColor"/><rect x="41.500" y="4" width="1.700" height="4" rx=".8" fill="currentColor" opacity=".6"/></svg>`; sg.prepend(G.net.on ? G.net.lost ? 'No signal ' : G.net.code + ' ' : 'Solo '); sb.append(h('span', 'now', this.ui.clock()), sg); scr.append(sb, h('i', 'isl'));
     if (a) { const t = h('div', 'ah'), n = h('div'), k = btn('', () => this.back(), ''); k.ariaLabel = 'Back'; k.innerHTML = '<svg viewBox="0 0 12 20" width="11" height="18" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'; n.append(h('h2', '', a.n), h('small', '', a.s)); t.append(k, n); scr.append(t); } const hb = h('div', 'hb'), x = btn('', () => a ? this.go('') : this.ui.close(), ''); x.title = x.ariaLabel = a ? 'Home' : 'Put the phone away'; hb.append(x); scr.append(b, hb); this.el!.replaceChildren(scr); if (!quiet) { scr.classList.add('in'); }
-    if (a) (this as unknown as Record<string, (b: HTMLElement) => void>)['a_' + app](b); else this.home(b, s.day); if (!quiet) (b.querySelector(a ? 'input,button' : '.ic button') as HTMLElement | null)?.focus({ preventScroll: true });
+    if (a) (this as unknown as Record<string, (b: HTMLElement) => void>)['a_' + app](b); else this.home(b, s.day); const K = this.app + this.tab; if (this.app === 'chat' || !quiet && !this.pick) this.pg[K] = this.app === 'chat' ? 1e6 : 0; this.bar = rail(b, scr, y => { this.pg[K] = y; }); b.scrollTop = this.pg[K] ?? 0; this.bar(); if (!quiet) (b.querySelector(a ? 'input,button' : '.ic button') as HTMLElement | null)?.focus({ preventScroll: true });
   }
   back() { G.snd.ui('click'); if (this.pick) { this.pick = undefined; this.go(this.app); } else if (this.app) this.go(''); else this.ui.close(); }
   /** Redraws in place, keeping what is being typed. */
   refresh() { if (!this.el || this.pick || [...this.el.querySelectorAll('video')].some(v => !v.paused)) return; const q = this.el.querySelector('input'), v = q?.value ?? '', f = document.activeElement === q; this.go(this.app, true); const n = this.el?.querySelector('input'); if (n) { n.value = v; if (f) n.focus(); } }
   private li(icon: HTMLElement | null, t: string, sub: string, act?: [string, () => void, boolean?]) { const r = h('div', 'li'), d = h('div', 'lt'); d.append(h('b', '', t)); if (sub) d.append(h('small', '', sub)); if (icon) r.append(icon); r.append(d); if (act) { const k = btn(act[0], () => { G.snd.ui('click'); act[1](); }, 'pb'); k.disabled = !!act[2]; r.append(k); } return r; }
-  private list(b: HTMLElement, rows: HTMLElement[], cls = '') { const box = h('div', 'pbox'), k = this.app + this.tab; b.append(box); paged(box, rows, this.pg[k] ?? 0, p => this.pg[k] = p, cls); }
+  private list(b: HTMLElement, rows: HTMLElement[], cls = '') { const box = h('div', 'lst ' + cls); box.append(...rows); b.append(box); }
   private p(b: HTMLElement, t: string) { b.append(h('p', 'pt', t)); }
   private home(b: HTMLElement, day: number) {
     const n = G.net, w = h('div', 'wid'); b.append(h('h2', 'now big', this.ui.clock()), h('p', 'dt', `${DAYS[day % 7]}, ${({ clear: 'clear skies', partly: 'a few clouds', cloudy: 'cloudy', drizzle: 'drizzle', rain: 'rain', fog: 'fog' } as Record<string, string>)[G.s.weather] ?? ''}`)); if (n.on) { const L = [...n.members.values()].filter(m => m.on), f = h('div', 'fcs'); L.slice(0, 7).forEach(m => f.append(face(m.name))); if (L.length > 7) f.append(h('span', '', `+${L.length - 7}`)); w.append(h('b', '', L.length > 1 ? `${L.length} people on ${n.code}` : `Just you on ${n.code}`), f, btn('Invite a friend', () => void invite(), 'pb')); } else w.append(h('b', '', 'You are here alone'), btn('Find people', () => { this.ui.close(); this.ui.soc.campuses(); }, 'pb')); b.append(w);
@@ -111,7 +113,7 @@ export class Phone {
   }
   a_chat(b: HTMLElement) {
     if (!G.net.on) { this.p(b, 'No one here'); b.append(btn('Find people', () => { this.ui.close(); this.ui.soc.campuses(); }, 'pb')); return; } const L = h('div', 'msgs'), f = h('form', 'sendf'), q = h('input', 'fld'); q.maxLength = 160; q.placeholder = 'Message everyone here'; q.ariaLabel = q.placeholder; q.autocomplete = 'off'; f.append(q, h('button', 'pb', 'Send')); f.onsubmit = e => { e.preventDefault(); if (q.value.trim()) G.net.chat(q.value); q.value = ''; }; b.append(L, f);
-    const A = this.ui.soc.lines; if (!A.length) L.append(h('p', 'pt', 'No messages')); for (let i = A.length - 1; i >= 0; i--) { const l = A[i], m = h('div', l.who ? 'msg' + (l.me ? ' me' : '') : 'news'); if (l.who && !l.me) m.append(h('b', '', l.who)); m.append(l.t); L.prepend(m); if (L.scrollHeight > L.clientHeight + 1 && L.children.length > 1) { m.remove(); break; } }
+    const A = this.ui.soc.lines; if (!A.length) L.append(h('p', 'pt', 'No messages')); for (let i = A.length - 1; i >= 0; i--) { const l = A[i], m = h('div', l.who ? 'msg' + (l.me ? ' me' : '') : 'news'); if (l.who && !l.me) m.append(h('b', '', l.who)); m.append(l.t); L.prepend(m); }
   }
   a_emote(b: HTMLElement) { const g = h('div', 'emg'); EMOTES.forEach((e, i) => { const k = btn('', () => { this.ui.close(); G.others.emote(i); }, ''); k.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${e.i}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(e.n)}</span>`; g.append(k); }); b.append(g); this.p(b, `${G.input.label('emote')} opens these without the phone. Walking ends one early.`); }
   a_insta(b: HTMLElement) {

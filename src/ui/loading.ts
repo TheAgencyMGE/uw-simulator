@@ -20,6 +20,23 @@ const SLIDES: Slide[] = [
   { who: 'dog', at: 'red', x: .5, high: 80, a: [-12, -11, .9], b: [-9, -5, -.3] },
   { who: 'hawk', at: 'sta', x: .5, high: 46, a: [-14, 9, -.8], b: [-10, 3, .4], low: 34 },
 ];
+/** Sets of slides: everything the game has, or only the campus somebody is on the way to. */
+export type Deck = 'all' | 'seattle' | 'tacoma' | 'bothell';
+const DECKS: Record<Deck, Slide[]> = { all: SLIDES,
+  seattle: SLIDES.filter(s => ['quad', 'suz', 'ftn', 'red'].includes(s.at)),
+  tacoma: [
+    { who: 'hero', at: 'tac1', x: .5, high: 92, a: [-13, -9, -.8], b: [-9, -4, .5] },
+    { who: 'girl', at: 'tac2', x: .5, high: 90, a: [-13, 11, -1.2], b: [-10, 5, .3] },
+    { who: 'rider', at: 'tac3', x: .46, high: 88, a: [-8, 13, -1], b: [-7, 7, .4], low: 3 },
+    { who: 'dog', at: 'tac4', x: .5, high: 80, a: [-12, -11, .9], b: [-9, -5, -.3] }],
+  bothell: [
+    { who: 'hero', at: 'bot1', x: .5, high: 92, a: [-13, -9, -.8], b: [-9, -4, .5] },
+    { who: 'mascot', at: 'bot2', x: .62, high: 88, a: [-9, 12, 1], b: [-7, 6, 0] },
+    { who: 'girl', at: 'bot3', x: .5, high: 90, a: [-13, 11, -1.2], b: [-10, 5, .3] },
+    { who: 'rider', at: 'bot4', x: .46, high: 88, a: [-8, 13, -1], b: [-7, 7, .4], low: 3 }] };
+const ABOUT: { [K in Deck]?: string[] } = {
+  tacoma: ['UW Tacoma moved into the old warehouses of Pacific Avenue. Half the classrooms used to hold flour, hay or mattresses.', 'The rails in the Prairie Line Trail are real. Trains ran through the middle of what is now campus until 2003.', 'The Snoqualmie Building was a power station. Now it is a library.', 'Cross the Bridge of Glass to reach the water and the Museum of Glass.', 'Siddarth will take you home. Call him the same way.'],
+  bothell: ['UW Bothell shares its campus with Cascadia College.', 'The wetland behind the ball field was a cattle ranch. Students and scientists turned it back into a creek.', 'Thousands of crows fly in to sleep in the wetland every evening in winter.', 'There is a boardwalk into the wetland. Follow the trail east.', 'Siddarth will take you home. Call him the same way.'] };
 const key = (a: Action) => { try { return G.input?.label(a) ?? DEFAULT_KEYS[a].replace(/^Key|Left$/g, ''); } catch { return DEFAULT_KEYS[a].replace(/^Key|Left$/g, ''); } };
 const TIPS: (() => string)[] = [
   () => `On a scooter, hold ${key('sprint')} and steer to drift. Let go for a burst of speed.`,
@@ -48,22 +65,22 @@ const TIPS: (() => string)[] = [
 ];
 const HOLD = 9000, SWEEP = 1150, OUT = 'cubic-bezier(.16,.84,.2,1)', url = (n: string) => `assets/loading/${n}.webp`;
 /** Kept between screens, so the second one goes on where the first stopped. */
-let turn = 0, tip = Math.floor(Math.random() * TIPS.length); const ready = new Map<string, Promise<HTMLImageElement>>();
+const turns: Record<Deck, number> = { all: 0, seattle: 0, tacoma: 0, bothell: 0 }; let tip = Math.floor(Math.random() * TIPS.length); const ready = new Map<string, Promise<HTMLImageElement>>();
 const get = (n: string) => { let p = ready.get(n); if (!p) { p = new Promise((ok, no) => { const i = new Image(); i.alt = ''; i.draggable = false; i.src = url(n); i.decode().then(() => ok(i), no); }); p.catch(() => ready.delete(n)); ready.set(n, p); } return p; };
 /** The name of the game as a picture. */
 export const mark = () => { const i = h('img', 'logo'); i.src = url('logo'); i.alt = 'UW Simulator'; i.draggable = false; return i; };
-const both = (i: number) => { const s = SLIDES[i % SLIDES.length]; return Promise.all([get(s.who), get('b_' + s.at)]); };
+const both = (i: number, D: Slide[]) => { const s = D[i % D.length]; return Promise.all([get(s.who), get('b_' + s.at)]); };
 
 /** The moving pictures themselves, behind the loading screen and the home screen. */
 export class Slides {
   private timer = 0; private over = false; private on?: { el: HTMLElement; fig: HTMLElement; box: HTMLElement };
   /** at: how far right of its usual place the figure stands, in hundredths of the width. changed: called with every new slide. */
-  constructor(private el: HTMLElement, private at = 0, private changed?: () => void) { el.classList.add('slides'); void this.next(); }
+  constructor(private el: HTMLElement, private at = 0, private changed?: () => void, private deck: Deck = 'all') { el.classList.add('slides'); void this.next(); }
   stop() { this.over = true; clearTimeout(this.timer); }
   /** The pictures move by themselves in the browser's compositor, so they stay smooth while the game is busy building. Only the change of slide waits for a free moment. */
   private async next() {
-    const n = turn; try { await both(n); } catch { if (!this.over) { turn = n + 1; this.timer = window.setTimeout(() => void this.next(), 1500); } return; }
-    if (this.over || turn !== n) return; turn = n + 1; const s = SLIDES[n % SLIDES.length], [fi, bi] = await both(n), el = h('div', 'slide'), box = h('div', 'pic'), pic = h('div'), fig = h('div', 'fig'), man = fi.cloneNode() as HTMLImageElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, first = !this.on;
+    const D = DECKS[this.deck], n = turns[this.deck]; try { await both(n, D); } catch { if (!this.over) { turns[this.deck] = n + 1; this.timer = window.setTimeout(() => void this.next(), 1500); } return; }
+    if (this.over || turns[this.deck] !== n) return; turns[this.deck] = n + 1; const s = D[n % D.length], [fi, bi] = await both(n, D), el = h('div', 'slide'), box = h('div', 'pic'), pic = h('div'), fig = h('div', 'fig'), man = fi.cloneNode() as HTMLImageElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, first = !this.on;
     pic.append(bi.cloneNode()); box.append(pic); man.style.height = `calc(${s.high}*var(--f))`; if (s.low) man.style.bottom = `calc(${s.low}*var(--f))`; fig.style.left = `${s.x * 100 + this.at}%`; fig.append(man); el.append(box, fig); this.el.prepend(el);
     const old = this.on; this.on = { el, fig, box }; const tilt = (v: V3, z: number) => `translate(-50%,-50%) perspective(150vmax) rotateX(${v[0]}deg) rotateY(${v[1]}deg) rotateZ(${v[2]}deg) scale(${z})`, side = s.a[1] > 0 ? 1 : -1;
     if (calm) { pic.style.transform = tilt(s.b, 1); el.animate({ opacity: [0, 1] }, 900); if (old) { old.el.animate({ opacity: [1, 0] }, { duration: 900, fill: 'forwards' }); setTimeout(() => old.el.remove(), 950); } }
@@ -74,18 +91,18 @@ export class Slides {
       else { const o = { duration: SWEEP, easing: OUT, fill: 'both' as const }; box.animate({ transform: ['translateX(104vw)', 'none'] }, o); fig.animate({ transform: ['translateX(138vw)', 'none'] }, o); }
       if (old) { const o = { duration: SWEEP, easing: OUT, fill: 'both' as const }; old.box.animate({ transform: ['none', 'translateX(-104vw)'] }, o); old.fig.animate({ transform: ['none', 'translateX(-138vw)'] }, o); setTimeout(() => old.el.remove(), SWEEP + 60); }
     }
-    this.changed?.(); void both(n + 1).catch(() => { }); this.timer = window.setTimeout(() => void this.next(), HOLD);
+    this.changed?.(); void both(n + 1, D).catch(() => { }); this.timer = window.setTimeout(() => void this.next(), this.deck === 'all' ? HOLD : 4200);
   }
 }
 
 export class Loading {
   el = h('div', 'load'); private say = h('p', 'what'); private hint = h('p', 'hint'); private pics: Slides;
   /** what: the line next to the spinner. */
-  constructor(root: HTMLElement, what = 'Loading') {
+  constructor(root: HTMLElement, what = 'Loading', private deck: Deck = 'all') {
     const logo = mark(), foot = h('div', 'foot'); this.say.textContent = what; this.say.setAttribute('role', 'status'); foot.append(this.say, h('i', 'spin'));
-    this.el.setAttribute('aria-busy', 'true'); this.el.append(this.hint, logo, foot); root.append(this.el); this.pics = new Slides(this.el, 0, () => this.advise());
+    this.el.setAttribute('aria-busy', 'true'); this.el.append(this.hint, logo, foot); root.append(this.el); this.pics = new Slides(this.el, 0, () => this.advise(), deck);
   }
-  private advise() { this.hint.textContent = TIPS[tip++ % TIPS.length](); this.hint.animate({ opacity: [0, 0, 1] }, { duration: 2200 }); }
+  private advise() { const A = ABOUT[this.deck]; this.hint.textContent = A ? A[tip++ % A.length] : TIPS[tip++ % TIPS.length](); this.hint.animate({ opacity: [0, 0, 1] }, { duration: 2200 }); }
   done() { this.pics.stop(); this.el.style.opacity = '0'; setTimeout(() => this.el.remove(), 620); }
   /** Stops and says what went wrong. */
   fail(m: string) { this.pics.stop(); this.el.classList.add('bad'); this.el.setAttribute('aria-busy', 'false'); this.say.textContent = m; }

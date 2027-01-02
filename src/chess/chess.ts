@@ -144,7 +144,7 @@ export class Chess {
         if (u >= 1) { s.m.y = s.y; if (s.off) s.off.tip = 0; G.snd.chess('place', s.tray ? .5 : 1, 0, s.m.t); j.a.copy(j.h); j.t = 0; j.ph = 0; if (++j.i >= j.s.length) { this.job = undefined; j.ok(); } }
       } this.grab.copy(j.h);
     }
-    const at = this.lawn.world(this.t, this.grab.x, this.grab.y, this.grab.z); this.it.pose(at, j?.ph ? 1 : .4); this.me.pose(at, j?.ph ? 1 : .4);
+    const at = this.lawn.world(this.t, this.grab.x, this.grab.y, this.grab.z); const shut = j?.ph ? 1 : 0; this.it.pose(at, shut, dt); this.me.pose(at, shut, dt);
   }
   /** Draws the marks on the board: last move, picked piece, where it can go, check. Shapes differ, so color is never the only sign. */
   private paint() {

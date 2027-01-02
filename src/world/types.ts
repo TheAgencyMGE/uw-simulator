@@ -7,7 +7,7 @@ export interface BData { i: number; p: number[]; h?: number[][]; g: number; gm: 
 export interface RData { k: string; c: string; w: number; p: number[]; x?: number; o?: number; la?: number; sv?: string; /** Worn concrete roadway. */ m?: number }
 export interface AData { k: string; p: number[]; h?: number[][]; sp?: string; fr?: number[] }
 export type Prop = [string, number, number, number, string?];
-export interface ChunkData { /** Painted white lines: width, then x, z pairs. */ l?: number[][]; b?: BData[]; r?: RData[]; a?: AData[]; t?: number[]; p?: Prop[]; /** Parked cars: x, z, heading, and the height of the deck if not on the ground. */ v?: [number, number, number, number?][]; w?: { k: string; h: number; p: number[] }[]; s?: { p: number[]; w: number }[]; d?: { p: number[]; w: number; c: string; k: string }[] }
+export interface ChunkData { /** Painted white lines: width, then x, z pairs. */ l?: number[][]; b?: BData[]; r?: RData[]; a?: AData[]; t?: number[]; p?: Prop[]; /** Parked cars: x, z, heading, and the height of the deck if not on the ground. */ v?: [number, number, number, number?][]; w?: { k: string; h: number; p: number[] }[]; s?: { p: number[]; w: number; /** Steps painted in the university's colors. */ k?: 1 }[]; d?: { p: number[]; w: number; c: string; k: string }[] }
 export interface Poi { n: string; k: string; b: number; x: number; z: number; nx: number; nz: number; uw: number }
 export interface RegEntry { i: number; name: string; named: boolean; ref?: string; aliases: string[]; x: number; z: number; area: number; height: number; floors: number; kind?: string; use?: string; built?: string; entrances: { x: number; z: number; main: number; source: string }[] }
 
@@ -25,12 +25,12 @@ export class Relief {
     return (w(lo) * (1 - f) + w(hi) * f) * (1 - k) + y * k;
   }
 }
-/** Pullman's ground: the campus at 4 m and the hills around it at 64 m. */
+/** The ground of a far-off place: the campus at 2 or 4 m and the hills around it at 64 m. */
 export interface SiteGrids { fine: Grid; f: Uint16Array; hills: Grid; g: Uint16Array }
 /** Bilinear terrain sampler used by both threads. Three surveys meet here: the campus at 2 m, the city around it at 8 m, and the relief beyond. */
 export class Terrain {
   constructor(public m: WorldMeta, public d: Uint16Array, public o: Uint16Array, public far: Relief) { dig(m, d); }
-  /** Set while Pullman is there. It replaces the mountains that really stand at that spot. */
+  /** Set while a far-off place is there. It replaces the mountains that really stand at that spot. */
   site?: SiteGrids;
   /** A place loaded on top of the survey, such as Mount Pilchuck: its own heights wherever it answers. */
   zone: ((x: number, z: number) => number | undefined) | null = null;

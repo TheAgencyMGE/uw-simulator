@@ -99,6 +99,8 @@ export async function footClips() {
   make('Fb_Arms', .8, 8, k => { const b = Math.abs(Math.sin(k * 6.283)); drop(b * .05 - .03, 0); hand('r', -.36, 1.92 + b * .1, .08, -1, 0, .2); hand('l', .36, 1.92 + b * .1, .08, 1, 0, .2); foot('l', .14, .09 + b * .04, .03); foot('r', -.14, .09 + b * .04, -.03); });
   make('Fb_Throw', .6, 8, k => { const e = clamp01(k * 2.2), s = e * e * (3 - 2 * e); lean(p, 'spine_01', -.14 + s * .4); hand('r', -.3 + s * .28, 1.98 - s * .85, -.12 + s * .72, -1, .1, -.2); hand('l', .26, 1.15 - s * .2, .34 - s * .3, .6, -.3, -1); foot('l', .12, .09, .24); foot('r', -.14, .12, -.26); });
   make('Fb_Hold', 1.2, 6, k => { const b = Math.sin(k * 6.283) * .01; drop(-.07 + b, 0); bow(.14, .1); foot('l', .16, .09, .1); foot('r', -.16, .1, -.14); hand('r', -.07, 1.3 + b, .28, -1, -.4, -.3); hand('l', .06, 1.28 + b, .3, 1, -.4, -.3); });
+  // down on one knee, both hands working something out of the ground, and up again with it
+  make('Fb_Pry', 2.4, 30, k => { const q = (x: number) => x * x * (3 - 2 * x), d = q(clamp01(k / .18)) * (1 - q(clamp01((k - .66) / .34))), w = d * (k > .18 && k < .66 ? Math.sin((k - .18) * 62) : 0); drop(-.5 * d, -.12 * d); bow(.95 * d, .35 * d); foot('l', .15, .09, .03 + .2 * d); foot('r', -.15, .09 + .04 * d, .03 - .24 * d); hand('r', -.17 + .05 * d + w * .03, .86 - .72 * d + Math.abs(w) * .02, .2 + .33 * d, -1, .1, -.5); hand('l', .17 - .05 * d + w * .03, .86 - .72 * d, .2 + .33 * d + w * .02, 1, .1, -.5); });
   make('Fb_Down', 1, 2, () => { hand('r', -.62, 1.12, -.02, -.4, -.2, .5); hand('l', .5, 1.62, -.02, .5, .2, .5); foot('l', .2, .1, .02); foot('r', -.2, .42, .34); });
   p.dispose();
 }

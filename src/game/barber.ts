@@ -8,7 +8,8 @@ import { G, clamp, damp } from '../core/ctx';
 import { h, btn } from '../ui/dom';
 import { Person, randomLook, HAIR_TINTS, type Look } from '../npc/chars';
 import { Cutter, COLS, DYES, DYE_NAMES, LEN, UNCUT, dirOf, lineAt, near, nearest, packCut, placeOf, plain, readCut, uncut, type Cut } from '../npc/cut';
-import { handsAt, endPose } from '../vehicles/ride';
+import { arm, held } from '../mission/pilchuck/grip';
+import { armPose, endPose } from '../vehicles/ride';
 import { Barbers, type BarberMsg, type Seat } from '../../server/barber.js';
 import { ORDERS, plan, score, understand, type Order } from './cuts';
 import { BARBER } from './econ.data';
@@ -20,7 +21,7 @@ const V = THREE.Vector3, ME = 'me', R = .74, GUARDS: [string, number][] = [['Bar
 type Kind = 'clip' | 'snip' | 'spray' | 'tonic';
 const TOOLS: [Kind, string, string][] = [['clip', 'Clippers', '1'], ['snip', 'Scissors', '2'], ['spray', 'Dye', '3'], ['tonic', 'Hair tonic', '4']];
 const LOVE = ['I look like the main character.', 'My mom is going to cry. Good crying.', 'Who IS that in the mirror? Me. It is me.', 'I am going to be late to class on purpose.'], FINE = ['Yeah. Yeah, that works.', 'It will look better in two weeks.', 'I have had worse from professionals.'], BAD = ['Oh. Oh no.', 'Do you have a hat? Do you have three hats?', 'I have a presentation. Today. With slides of my face.', 'Is this… is this legal?'];
-interface Chair { st: Seat; p?: Person; own?: Person; loading: boolean; look: string; cape?: THREE.Mesh; house?: Person; hAt: number; aim: THREE.Vector3; aimT: number; tool?: THREE.Object3D; sat: boolean; wait: number; hiring: boolean }
+interface Chair { st: Seat; p?: Person; own?: Person; loading: boolean; look: string; cape?: THREE.Mesh; house?: Person; /** Another player who is the barber here. */ by?: Person; byTool?: THREE.Object3D; hAt: number; aim: THREE.Vector3; aimT: number; tool?: THREE.Object3D; sat: boolean; wait: number; hiring: boolean }
 interface Walker { p: Person; x: number; z: number; t: number; dx: number }
 /** Who the student with this number is, and what they want. */
 function customer(n: number): { look: Look; o: Order; name: string } {
@@ -28,7 +29,7 @@ function customer(n: number): { look: Look; o: Order; name: string } {
 }
 
 export class Barber {
-  ch: Chair[] = []; private solo = new Barbers(); private bits!: Clippings; private gone: Walker[] = []; private staff?: Person; private ready = false;
+  ch: Chair[] = []; private solo = new Barbers(); private bits!: Clippings; private gone: Walker[] = []; private staff?: Person; private staffTool?: THREE.Object3D; private ready = false;
   /** Set while the player cuts. */ job?: { i: number; kind: Kind; guard: number; dye: number; down: boolean; /** A click shorter than a frame still cuts once. */ tap: boolean; ptr: THREE.Vector2; az: number; el: number; zoom: number; next: number; buf: Map<number, number>; sendT: number; el0: HTMLElement; from: Cut; want?: Cut; order?: Order; who: string; peek: boolean; match: HTMLElement; ask: HTMLElement; tools: HTMLElement; photo: HTMLElement; tool: THREE.Object3D; fi: number; keys: Set<string>; ending: boolean; matchT: number; bite: number; /** The real hair while the wish is shown. */ keep?: Cut; since: number };
   /** Set while the player sits. */ sit?: { i: number; from: Cut; order?: { f: Order['f']; n: string; pay: number }; t: number; plan?: [number, number][]; k: number; asked: boolean; film: number; next: number; since: number };
   private cam = new V(); private at = new V(); private snap = true;
@@ -37,7 +38,7 @@ export class Barber {
   get on() { return !!this.job; }
   /** The house barber's film is running. */
   get filming() { return !!this.sit?.film; }
-  init() { build(); this.bits = new Clippings(); for (let i = 0; i < N; i++) this.ch.push({ st: { c: '', b: '', npc: 0, at: 0, cut: '' }, loading: false, look: '', hAt: 0, aim: new V(), aimT: 0, sat: false, wait: 0, hiring: false }); this.ready = true; void Person.make({ shape: 'm1', outfit: 2, hair: 3, skin: 1, tint: '#f4efe2', pant: '#2b2d33', hairTint: HAIR_TINTS[0] }).then(p => { p.root.position.set(ROW.x + 8.6, floor(), ROW.z + 1.2); p.root.rotation.y = -.35; p.play('Idle_FoldArms_Loop', 0); G.scene.add(p.root); this.staff = p; }); if (G.net.on) this.sync({ ch: G.net.barber ?? [] }); }
+  init() { build(); this.bits = new Clippings(); for (let i = 0; i < N; i++) this.ch.push({ st: { c: '', b: '', npc: 0, at: 0, cut: '' }, loading: false, look: '', hAt: 0, aim: new V(), aimT: 0, sat: false, wait: 0, hiring: false }); this.ready = true; void Person.make({ shape: 'm1', outfit: 2, hair: 3, skin: 1, tint: '#f4efe2', pant: '#2b2d33', hairTint: HAIR_TINTS[0] }).then(p => { p.root.position.set(ROW.x + 8.6, floor(), ROW.z + 1.2); p.root.rotation.y = -.35; p.play('Idle_Loop', 0); G.scene.add(p.root); this.staff = p; G.scene.add(this.staffTool = tool('clip')); }); if (G.net.on) this.sync({ ch: G.net.barber ?? [] }); }
   private send(op: string, i?: number, more: object = {}) { const m = { op, i, ...more }; if (G.net.on) { G.net.emit('barber', m); return; } const z = this.solo, n = this.now; if (op === 'sit') z.sit(ME, i!, (more as { cut?: string }).cut, n); else if (op === 'barb') z.barb(ME, i!, n); else if (op === 'house') z.house(ME); else if (op === 'done') z.done(ME, n); else z.leave(ME, n); this.sync(z.take()); }
   private tell(d: Uint8Array) { if (G.net.on) G.net.emit('snip', d); else this.solo.snip(ME, d); }
 
@@ -139,12 +140,12 @@ export class Barber {
     const s = c.st; if (s.c) return s.c === this.id ? G.player.person : G.others.map.get(s.c)?.person; if (s.npc && !c.own && !c.loading) { c.loading = true; const q = s.npc; void Person.make(customer(q).look).then(p => { if (this.ch[i].st.npc !== q || c.own) { p.dispose(); return; } p.root.position.set(chairX(i), floor(), ROW.z + 12); G.scene.add(p.root); p.play('Walk_Loop', 0); c.own = p; }); } return c.own;
   }
   update(dt: number) {
-    if (!this.ready) return; if (!G.net.on && this.solo.tick(this.now)) this.sync(this.solo.take()); const P = G.player, far = Math.hypot(G.cam.position.x - ROW.x, G.cam.position.z - ROW.z) > 120; if (poleTex.t) poleTex.t.offset.y -= dt * .25; if (this.staff) { const s = this.staff, d = Math.hypot(G.cam.position.x - s.root.position.x, G.cam.position.z - s.root.position.z); s.root.visible = d < 140 && !this.ch.some(c => c.house); s.setLod(d < 16 ? 0 : d < 45 ? 1 : 2); if (d < 70) s.update(dt); } this.bits.update(dt);
+    if (!this.ready) return; if (!G.net.on && this.solo.tick(this.now)) this.sync(this.solo.take()); const P = G.player, far = Math.hypot(G.cam.position.x - ROW.x, G.cam.position.z - ROW.z) > 120; if (poleTex.t) poleTex.t.offset.y -= dt * .25; if (this.staff) { const s = this.staff, d = Math.hypot(G.cam.position.x - s.root.position.x, G.cam.position.z - s.root.position.z); s.root.visible = d < 140 && !this.ch.some(c => c.house); s.setLod(d < 16 ? 0 : d < 45 ? 1 : 2); if (d < 70) s.update(dt); const t = this.staffTool!; if (t.visible = s.root.visible && d < 45) { s.root.updateMatrixWorld(true); this.inHand(s, t); } } this.bits.update(dt);
     this.gone = this.gone.filter(w => { w.t += dt; w.z += dt * 1.35; w.x += dt * w.dx; const y = Math.abs(w.z - ROW.z) < 2.8 ? floor() : G.world.T.at(w.x, w.z); w.p.root.position.set(w.x, y, w.z); w.p.root.rotation.y = Math.atan2(w.dx, 1.35); w.p.setLod(w.t < 8 ? 0 : 1); w.p.update(dt); if (w.t > 24) { w.p.dispose(); return false; } return true; });
     if (far) return;
     this.ch.forEach((c, i) => {
       const s = c.st, p = this.who(c, i); if (p !== c.p) { c.p = p; c.sat = false; c.cape?.removeFromParent(); c.cape = undefined; }
-      if (p && s.npc) { const left = 10.5 - (this.now - s.at) / 1000 * 1.9; p.setLod(0); if (left > 0) { const z = ROW.z + .95 + left, y = left < 1.8 ? floor() : G.world.T.at(chairX(i), z); p.root.position.set(chairX(i), y, z); p.root.rotation.y = Math.PI; p.play('Walk_Loop', .2, 1.35); p.update(dt); } else { p.root.position.set(chairX(i), floor() + LIFT, ROW.z + .02); p.root.rotation.y = 0; p.play(this.job?.ending && this.job.i === i ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop', .25); p.update(dt); if (!c.sat && left < -.7) this.seated(c, i, p); } }
+      if (p && s.npc) { const left = 10.5 - (this.now - s.at) / 1000 * 1.9; p.setLod(0); if (left > 0) { c.wait = 0; const z = ROW.z + .95 + left, y = left < 1.8 ? floor() : G.world.T.at(chairX(i), z); p.root.position.set(chairX(i), y, z); p.root.rotation.y = Math.PI; p.play('Walk_Loop', .2, 1.35); p.update(dt); } else { p.root.position.set(chairX(i), floor() + LIFT, ROW.z + .02); p.root.rotation.y = 0; p.play(this.job?.ending && this.job.i === i ? 'Sitting_Talking_Loop' : 'Sitting_Idle_Loop', .25); p.update(dt); if (!c.sat && (c.wait += dt) > .5) { c.wait = 0; this.seated(c, i, p); } } }
       else if (p && s.c && !c.sat) { if (p.cur === 'Sitting_Idle_Loop' && (p.root.position.y > floor() + .05)) { if ((c.wait += dt) > .6) { c.wait = 0; this.seated(c, i, p); } } }
       this.staffAt(c, i, dt);
     });
@@ -160,18 +161,44 @@ export class Barber {
     const on = c.st.b === 'house'; if (!on) { if (c.house) { c.house.dispose(); c.house = undefined; c.tool?.removeFromParent(); c.tool = undefined; if (this.staff) this.staff.root.visible = true; } return; }
     if (!c.house && !c.hiring) { c.hiring = true; void Person.make({ shape: 'm1', outfit: 2, hair: 3, skin: 1, tint: '#f4efe2', pant: '#2b2d33', hairTint: HAIR_TINTS[0] }).then(p => { c.hiring = false; if (c.st.b !== 'house' || c.house) { p.dispose(); return; } c.house = p; c.hAt = 2.4; if (this.staff) this.staff.root.visible = false; G.scene.add(p.root); c.tool = tool('clip'); G.scene.add(c.tool); }); } const p = c.house; if (!p) return;
     const X = chairX(i), busy = G.t - c.aimT < 1.2, want = busy ? Math.atan2(c.aim.x - X, c.aim.z - ROW.z) + .25 : 2.4; let d = want - c.hAt; d = Math.atan2(Math.sin(d), Math.cos(d)); const step = clamp(d, -dt * 1.8, dt * 1.8); c.hAt += step; p.root.position.set(X + Math.sin(c.hAt) * R, floor(), ROW.z + Math.cos(c.hAt) * R); p.root.rotation.y = c.hAt + Math.PI; p.play(Math.abs(d) > .25 ? 'Walk_Loop' : 'Idle_Loop', .2); p.update(dt); if (c.tool!.userData.want && c.tool!.userData.is !== c.tool!.userData.want) { const k = c.tool!.userData.want as Kind; c.tool!.removeFromParent(); c.tool = tool(k); c.tool.userData.is = c.tool.userData.want = k; G.scene.add(c.tool); }
-    if (busy) this.reach(p, c.tool!, c.aim, new V(c.aim.x - X, .12, c.aim.z - ROW.z).normalize()); else { handsAt(p, { r: p.root.localToWorld(new V(-.2, 1.1, .3)) }, .4, 1); this.inHand(p, c.tool!); }
+    if (busy) this.reach(p, c.tool!, c.aim, new V(c.aim.x - X, .12, c.aim.z - ROW.z).normalize()); else this.inHand(p, c.tool!);
   }
-  /** Puts the tool on the hair at p, pointing in along n, with the barber's hands behind it. */
-  private reach(p: Person, t: THREE.Object3D, at: THREE.Vector3, n: THREE.Vector3) { const c = p.root.position, side = new V(c.x - at.x, .1, c.z - at.z).normalize(), d = n.clone().multiplyScalar(.55).add(side.multiplyScalar(.6)).normalize(); t.visible = true; t.position.copy(at); t.lookAt(at.clone().add(d)); handsAt(p, { r: at.clone().addScaledVector(d, .17).add(new V(0, -.02, 0)), l: at.clone().addScaledVector(n, .07).add(new V(0, .07, 0)).addScaledVector(side, .12) }, .7, .6); }
-  private inHand(p: Person, t: THREE.Object3D) { const m = p.bones.hand_r.getWorldPosition(new V()), q = p.root.rotation.y; t.visible = true; t.position.set(m.x + Math.sin(q) * .1, m.y + .08, m.z + Math.cos(q) * .1); t.lookAt(m); }
+  /** Puts the tool on the hair at p: n points out of the head there. The other hand steadies the head. */
+  private reach(p: Person, t: THREE.Object3D, at: THREE.Vector3, n: THREE.Vector3) {
+    const c = p.root.position, side = new V(c.x - at.x, 0, c.z - at.z).normalize(), up = Math.max(0, n.y), z = side.clone().multiplyScalar(.7 + up * .3).addScaledVector(n, .4).add(new V(0, -.62 * (1 - up), 0)).normalize();
+    // the free palm lies on the side of the head that is not being cut: the barber's left, or the crown while the left side is worked on
+    const C = at.clone().addScaledVector(n, -.1), o = new V(1, 0, 0).transformDirection(p.root.matrixWorld).addScaledVector(side, .3).normalize(); if (o.dot(n) > .35) o.copy(side).multiplyScalar(.45).setY(.9).normalize(); const d = new V(0, .6, 0).addScaledVector(side, -.8); d.addScaledVector(o, -d.dot(o)).normalize();
+    this.hold(p, t, at, z, { at: C.addScaledVector(o, .085).addScaledVector(d, -.045), n: o.clone().negate(), d });
+  }
+  /** Between strokes: the tool stays in the hand, up in front of the chest and ready. */
+  private inHand(p: Person, t: THREE.Object3D) { const r = p.root, b = Math.sin(G.t * 1.6) * .006; this.hold(p, t, r.localToWorld(new V(-.13, 1.36 + b, .36)), new V(-.3, -.86, -.32).transformDirection(r.matrixWorld)); }
+  /** Closes the right hand round the tool. The tool is then set from the hand and not from the wish, so it never leaves the fingers. at: its working end. z: from there to the grip. */
+  private hold(p: Person, t: THREE.Object3D, at: THREE.Vector3, z: THREE.Vector3, l?: { at: THREE.Vector3; n: THREE.Vector3; d: THREE.Vector3 }) {
+    const k = t.userData.kind as Kind, h = p.look.h ?? 1, can = k === 'spray' || k === 'tonic', S = t.userData.s ??= { p: at.clone(), z: z.clone(), t: G.t }, e = 1 - Math.exp(-Math.max(0, G.t - S.t) * 16), f = new V(0, 0, 1).transformDirection(p.root.matrixWorld), left = new V(1, 0, 0).transformDirection(p.root.matrixWorld);
+    S.t = G.t; if (S.p.distanceTo(at) > .9) S.p.copy(at); S.p.lerp(at, e); S.z.lerp(z, e).normalize(); t.visible = true;
+    // a can stands up in the fist with its nozzle towards the hair, everything else lies along it
+    const seat = can ? new V(0, -.05, .07) : new V(0, 0, k === 'clip' ? .125 : .15), Z = can ? S.z.clone().setY(S.z.y * .3).normalize() : S.z, y = new V(0, 1, 0).addScaledVector(Z, -Z.y); if (y.lengthSq() < .02) y.copy(f).addScaledVector(Z, -f.dot(Z)); y.normalize(); const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(y, Z), y, Z)), up = can ? y : Z.clone().negate(), C = seat.clone().applyQuaternion(q).add(S.p), g = { r: can ? .027 : k === 'clip' ? .021 : .012 };
+    const n = left.clone().multiplyScalar(.8).addScaledVector(f, -.35); n.addScaledVector(up, -n.dot(up)).normalize(); const d = new V().crossVectors(n, up);
+    armPose(p, B => {
+      arm(B, 'r', { at: C, on: true, d, n, e: left.clone().multiplyScalar(-.6).add(new V(0, -.75, 0)).addScaledVector(f, -.25), g }, h); if (l) arm(B, 'l', { at: l.at, on: true, d: l.d, n: l.n, e: left.clone().multiplyScalar(.75).add(new V(0, -.6, 0)), g: 'pat' }, h);
+      const H = held(B, 'r', g, h); q.premultiply(new THREE.Quaternion().setFromUnitVectors(up, H.up)); t.quaternion.copy(q); t.position.copy(H.at).sub(seat.applyQuaternion(q)); t.updateMatrixWorld(true);
+    });
+  }
+  /** Other players who cut hair, after they have been placed for this frame: they hold their clippers too. */
+  watch() {
+    if (!this.ready) return; const far = Math.hypot(G.cam.position.x - ROW.x, G.cam.position.z - ROW.z) > 60;
+    this.ch.forEach((c, i) => {
+      const b = c.st.b, p = !far && b && b !== 'house' && b !== this.id ? G.others.map.get(b)?.person : undefined; if (p !== c.by) { if (c.by) endPose(c.by); c.by = p; c.byTool?.removeFromParent(); c.byTool = p ? tool('clip') : undefined; if (c.byTool) G.scene.add(c.byTool); } if (!p) return;
+      p.root.updateMatrixWorld(true); if (G.t - c.aimT < 1.2) this.reach(p, c.byTool!, c.aim, new V(c.aim.x - chairX(i), .12, c.aim.z - ROW.z).normalize()); else this.inHand(p, c.byTool!);
+    });
+  }
   /** The shop lamps at night: enough to see what is being cut. */
   light() { if (this.job || this.sit) G.scene.environmentIntensity += G.world.sky.night * 3.6; }
   /** After the player has been placed for this frame, and before their pose is sent to the others. */
   late(dt: number) {
     const J = this.job; if (!J) return; const P = G.player, c = this.ch[J.i], X = chairX(J.i); let d = J.az + 1.3 - J.fi; d = Math.atan2(Math.sin(d), Math.cos(d)); J.fi += d * damp(7, dt); P.p.set(X + Math.sin(J.fi) * R, floor(), ROW.z + Math.cos(J.fi) * R); P.vis.copy(P.p); P.yaw = J.fi + Math.PI; const pr = P.person; pr.root.position.copy(P.p); pr.root.rotation.set(0, P.yaw, 0); pr.root.visible = true; pr.setLod(0); pr.play(Math.abs(d) > .2 ? 'Walk_Loop' : 'Idle_Loop', .2); pr.root.updateMatrixWorld(true); J.bite = Math.max(0, J.bite - dt * 5); const q = c.sat ? c.p?.cutter : undefined, cut = (J.down || J.tap) && !J.ending && !J.peek && G.ui.top === 'barber';
     let hit = null; if (q && !J.ending) { const o = G.cam.position.clone(), r = new V(J.ptr.x, J.ptr.y, .5).unproject(G.cam).sub(o).normalize(); hit = q.hit(o, r); } q?.mark(hit ? hit.p : null);
-    if (hit && q) { const W = q.world().clone(), at = hit.p.clone().applyMatrix4(W), n = hit.n.clone().transformDirection(W); if (cut) { J.tap = false; this.work(c, hit.p, dt); at.addScaledVector(new V().randomDirection(), J.kind === 'clip' ? .0015 : 0); } else at.addScaledVector(n, .03); this.reach(pr, J.tool, at, n); if (J.kind === 'snip') for (const b of J.tool.children) b.rotation.y = (b.name === 'b1' ? 1 : -1) * (.06 + (1 - J.bite) * .2); } else { handsAt(pr, { r: pr.root.localToWorld(new V(-.2, 1.15, .32)) }, .4, 1); this.inHand(pr, J.tool); }
+    if (hit && q) { const W = q.world().clone(), at = hit.p.clone().applyMatrix4(W), n = hit.n.clone().transformDirection(W); if (cut) { J.tap = false; this.work(c, hit.p, dt); at.addScaledVector(new V().randomDirection(), J.kind === 'clip' ? .0015 : 0); } else at.addScaledVector(n, .03); this.reach(pr, J.tool, at, n); if (J.kind === 'snip') for (const b of J.tool.children) b.rotation.y = (b.name === 'b1' ? 1 : -1) * (.06 + (1 - J.bite) * .2); } else this.inHand(pr, J.tool);
     G.snd.clippers(J.kind === 'clip' && q && !J.ending ? cut && hit ? J.bite > .3 ? 1.5 : 1 : .35 : 0);
   }
   /** The barber looks at the head; a customer of the house barber gets a small film. */

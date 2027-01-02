@@ -1,0 +1,31 @@
+// Looking at the brick heist. In a page opened with ?mute&debug and with gfx.js started:  const h = await import('/tools/dev/heist.js'); await h.at(-279, 212)
+import { save } from './gfx.js';
+export const go = async (x, z, yaw = 0) => { const P = G.player; if (G.veh.cur) G.veh.leave(true); P.teleport(x, G.world.T.at(x, z) + .2, z, yaw); P.cy = yaw + Math.PI; for (let i = 0; i < 40; i++) { await D.pump(150); if (i > 4 && !(G.world.stats().pending + G.world.stats().queue)) break; } await D.step(.6); };
+/** A picture from anywhere. Heights are above the ground. */
+export async function look(name, c, t, fov = 50) { const o = G.ss.camera, T = G.world.T; G.ss.camera = () => { const k = G.cam; k.fov = fov; k.position.set(c[0], T.at(c[0], c[2]) + c[1], c[2]); k.lookAt(t[0], T.at(t[0], t[2]) + t[1], t[2]); k.updateProjectionMatrix(); k.updateMatrixWorld(); }; for (let i = 0; i < 3; i++) D.frame(performance.now()); await save(name); G.ss.camera = o; }
+export { save };
+/** The state in one line. */
+export const say = () => { const B = G.mission.brick, s = B.s, A = B.army; return { ph: s?.phase, team: s?.team.map(p => p.c), sold: s?.sold, lost: s?.lost, p: G.player.p.toArray().map(Math.round), mode: G.player.mode, hold: A.hold && +A.hold.k.toFixed(2), pry: +A.pry.toFixed(2), men: A.men.map(o => o.st).join(), cars: A.cars.map(c => c.st).join() }; };
+const key = (c, on) => dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c, bubbles: true }));
+export const up = () => { for (const c of ['KeyW', 'ShiftLeft', 'Space']) key(c, false); };
+/** Runs to a point the way a player would, along the footpaths, and keeps notes. o.dodge: jump when somebody lunges. o.mash: shake them off. o.snap: picture names by event. */
+export async function run(x, z, sec, o = {}) {
+  const P = G.player, B = G.mission.brick, A = B.army, log = [], seen = {}; let way = [], plan = 0, slow = 0, off = 0, side = 1, t0 = G.t, j = 0, last = ''; const note = k => { if (seen[k]) return; seen[k] = 1; log.push([k, +(G.t - t0).toFixed(1)]); return o.snap?.includes(k) ? save('r_' + k) : 0; };
+  while (G.t - t0 < sec && Math.hypot(P.p.x - x, P.p.z - z) > 3 && B.s?.phase === 'run') {
+    if (G.t > plan) { plan = G.t + 6; way = G.game.ped.find(P.p.x, P.p.z, x, z).p.slice(); const D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), me = [P.p.x, P.p.z]; let b = 0, bd = 1e9; way.forEach((q, i) => { const d = D2(q, me); if (i < 8 && d < bd) { bd = d; b = i; } }); way = way.slice(b); if (way.length > 1 && D2(way[1], me) < D2(way[0], way[1]) + 1) way.shift(); } while (way.length > 1 && Math.hypot(way[0][0] - P.p.x, way[0][1] - P.p.z) < 2.5) way.shift(); const w = way[0] ?? [x, z], a = Math.atan2(w[0] - P.p.x, w[1] - P.p.z);
+    slow = P.speed < 1.2 && P.mode === 'foot' && !G.rag.down ? slow + 1 / 30 : 0; if (slow > .5) { slow = 0; off = G.t + 1.1; side = -side; } if (!o.still) { P.cy = a + Math.PI + (G.t < off ? side * 1.45 : 0); key('KeyW', true); key('ShiftLeft', true); } const lunge = A.men.some(m => m.st === 'lunge' && Math.hypot(m.x - P.p.x, m.z - P.p.z) < 3.4), press = A.hold ? o.mash && j++ % 4 < 2 : o.dodge && lunge; key('Space', !!press);
+    for (const m of A.men) if (m.st !== 'off') { await note(m.st); if (m.st === 'fall' && m.t > 2) await note('chute'); } for (const c of A.cars) if (['land', 'road'].includes(c.st)) { await note(c.st); if (c.st === 'road' && c.t > 3) await note('road3'); if (c.st === 'land' && c.p.y < c.to.y + 2) await note('touchdown'); } if (A.hold && A.hold.left < 2.4) await note('held'); if (A.pry > .2) await note('pry'); const c = JSON.stringify(B.s.team.map(p => p.c)); if (c !== last) { last = c; log.push(['bricks ' + c, +(G.t - t0).toFixed(1)]); }
+    await D.step(1 / 30);
+  } up(); return { log, t: +(G.t - t0).toFixed(1), ...say() };
+}
+/** Takes a loose brick, skips the scene, and waits for the chase to begin. */
+export async function begin(i = 2) { const B = G.mission.brick, q = B.holes[i].g.position; await go(q.x + 1.2, q.z); B.preload(); for (let k = 0; k < 80 && !B.station?.ready; k++) await D.pump(250); await B.steal(i); await G.mission.op({ k: 'brick', op: 'skip' }); for (let k = 0; k < 40 && B.s?.phase !== 'run'; k++) await D.pump(200); return say(); }
+/** Drives a car (or rides) to a point along the roads. o.stop: [from, to] seconds with the hands off. Notes the speed, the cars around it and every officer at a door. */
+export async function drive(type, from, to, sec, o = {}) {
+  await go(from[0], from[1]); const r = G.game.car.find(from[0], from[1], to[0], to[1], true) ?? G.game.car.find(from[0], from[1], to[0], to[1]), way = r.p.slice(1), a0 = Math.atan2(way[1][0] - way[0][0], way[1][1] - way[0][1]); G.veh.enter(type, '#4b2e83', way[0][0], way[0][1], a0); const A = G.mission.brick.army, log = [], t0 = G.t; let n = 0, last = '', far = 0;
+  while (G.t - t0 < sec && G.veh.cur && G.mission.brick.s?.phase === 'run') {
+    const v = G.veh.cur, t = G.t - t0, off = o.stop && t > o.stop[0] && t < o.stop[1]; while (way.length > 1 && Math.hypot(way[0][0] - v.pos.x, way[0][1] - v.pos.z) < 7 + Math.abs(v.speed) * .35) way.shift(); const w = way[0], e = Math.atan2(Math.sin(Math.atan2(w[0] - v.pos.x, w[1] - v.pos.z) - v.yaw), Math.cos(Math.atan2(w[0] - v.pos.x, w[1] - v.pos.z) - v.yaw)), lim = Math.abs(e) > .5 ? 6 : o.v ?? 15;
+    key('KeyW', !off && v.speed < lim); key('KeyS', !off && v.speed > lim + 3); key('KeyA', !off && e > .06); key('KeyD', !off && e < -.06); far = Math.max(far, v.speed); const st = A.cars.filter(c => c.st === 'road' || c.st === 'land').map(c => c.st[0] + Math.round(Math.hypot((c.st === 'road' ? c.w.p.x : c.p.x) - v.pos.x, (c.st === 'road' ? c.w.p.z : c.p.z) - v.pos.z))).join(' '), men = A.men.map(m => m.st).filter(s => s !== 'off').join(' '), c = A.men.map(m => m.st).join(); if (c !== last || t > n * 4) { last = c; n = Math.ceil(t / 4 + .01); log.push(`${t.toFixed(1)}s v${v.speed.toFixed(0)} [${st}] ${men}${A.pry ? ' pry' + A.pry.toFixed(1) : ''}`); } if (o.snap && o.snap[0] && t > o.snap[0][0]) await save(o.snap.shift()[1]);
+    await D.step(1 / 30);
+  } for (const c of ['KeyW', 'KeyS', 'KeyA', 'KeyD']) key(c, false); return { log, max: +far.toFixed(1), ride: !!G.veh.cur, ...say() };
+}

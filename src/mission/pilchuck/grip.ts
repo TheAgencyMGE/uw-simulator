@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const V = THREE.Vector3, Q = THREE.Quaternion, M4 = new THREE.Matrix4();
 type Bones = Record<string, THREE.Object3D>; export type Side = 'l' | 'r';
 /** What the fingers do. A number goes from flat (0) over loose (.25) to a fist (1). r: they close round something of that radius in metres, a pole or a wrist. */
-export type Hold = number | 'flat' | 'splay' | 'pat' | 'shake' | 'palm' | 'point' | { r: number };
+export type Hold = number | 'flat' | 'splay' | 'pat' | 'shake' | 'palm' | 'point' | 'pinch' | 'open' | { r: number };
 const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** Half the thickness of a finger, and from the bone plane of the hand to the skin of the palm. */ const SKIN = .0095, PALM = .021;
 
@@ -29,7 +29,7 @@ const seatOf = (g: Hold): [number, number] => typeof g === 'object' ? [.094 - Ma
 // ---------------- fingers
 type Three = [number, number, number]; interface Set { i: Three; m: Three; /** Fingers apart. */ sp: number; /** The three bones of the thumb: along the hand, out of the palm, towards the thumb's side. */ t: [Three, Three, Three] }
 const S0: Set = { i: [.02, .06, .04], m: [.03, .08, .05], sp: .03, t: [[.5, .22, .84], [.72, .12, .68], [.82, .1, .56]] }, S1: Set = { i: [.36, .42, .22], m: [.46, .52, .28], sp: .02, t: [[.52, .5, .69], [.78, .38, .5], [.86, .4, .3]] }, S2: Set = { i: [1.32, 1.62, .95], m: [1.36, 1.66, 1.0], sp: 0, t: [[.62, .7, .35], [.72, .62, -.3], [.35, .5, -.8]] };
-const NAMED: Record<string, Set> = { flat: S0, point: { i: [.02, .06, .04], m: [1.05, 1.45, .8], sp: 0, t: [[.6, .55, .58], [.8, .5, .1], [.75, .5, -.4]] }, splay: { i: [-.06, .1, .06], m: [-.04, .1, .06], sp: .17, t: [[.36, .14, .92], [.55, .02, .83], [.68, .02, .73]] }, pat: { i: [.16, .2, .12], m: [.2, .24, .14], sp: .03, t: [[.5, .3, .81], [.76, .2, .62], [.86, .2, .47]] }, shake: { i: [.42, .62, .34], m: [.56, .74, .42], sp: .02, t: [[.52, .42, .74], [.84, .42, .34], [.9, .42, .05]] }, palm: { i: [.1, .16, .1], m: [.16, .2, .14], sp: .07, t: [[.45, .26, .85], [.7, .2, .68], [.8, .22, .55]] } };
+const NAMED: Record<string, Set> = { /* thumb against the tips of the first two fingers, solved so they meet at PINCH; open is the same hand 5 cm wide */ pinch: { i: [.66, .73, .32], m: [.85, .94, .42], sp: .02, t: [[.59, .67, .45], [.69, .72, -.09], [.71, .63, -.33]] }, open: { i: [.5, .6, .27], m: [.8, .85, .38], sp: .04, t: [[.5, .55, .67], [.7, .69, .2], [.75, .64, -.13]] }, flat: S0, point: { i: [.02, .06, .04], m: [1.05, 1.45, .8], sp: 0, t: [[.6, .55, .58], [.8, .5, .1], [.75, .5, -.4]] }, splay: { i: [-.06, .1, .06], m: [-.04, .1, .06], sp: .17, t: [[.36, .14, .92], [.55, .02, .83], [.68, .02, .73]] }, pat: { i: [.16, .2, .12], m: [.2, .24, .14], sp: .03, t: [[.5, .3, .81], [.76, .2, .62], [.86, .2, .47]] }, shake: { i: [.42, .62, .34], m: [.56, .74, .42], sp: .02, t: [[.52, .42, .74], [.84, .42, .34], [.9, .42, .05]] }, palm: { i: [.1, .16, .1], m: [.16, .2, .14], sp: .07, t: [[.45, .26, .85], [.7, .2, .68], [.8, .22, .55]] } };
 const mix = (a: Set, b: Set, k: number): Set => { const f = (x: Three, y: Three) => x.map((v, i) => v + (y[i] - v) * k) as Three; return { i: f(a.i, b.i), m: f(a.m, b.m), sp: a.sp + (b.sp - a.sp) * k, t: a.t.map((v, i) => f(v, b.t[i])) as Set['t'] }; };
 /** Closes a chain of three bones round a circle, each until it lies against it. o: where it starts, c: the middle of the circle, dir: +1 closes from the hand outward and back, -1 the other way, as a thumb does. Gives the direction of each bone as an angle. */
 function wrap(o: [number, number], l: number[], c: [number, number], rad: number, dir: 1 | -1, max: number[]): Three {
@@ -45,6 +45,9 @@ function setFor(Z: Rest, g: Hold): Set {
   const sl = [.42, -.08, g.r < .03 ? -.42 : -.12], f = sl.map(s => Math.sqrt(1 - s * s)), T = wrap([Z.t.o.x, Z.t.o.y], Z.t.l.map((v, i) => v * f[i]), c, g.r + SKIN + .003 + (g.r < .03 ? .004 : 0), -1, [9, 9, 9]);
   return { i: one('index'), m: one('middle'), sp: .02, t: T.map((a, i) => [Math.cos(a) * f[i], Math.sin(a) * f[i], sl[i]]) as Set['t'] };
 }
+/** Between the fingertips of a pinching hand: along it, out of the palm, towards the thumb. */ const PINCH = [.127, .075, .024], REACH = .117;
+/** The wrist for a hand that pinches something at a point, with fingers along d and the palm towards n. */
+export function pincher(B: Bones, s: Side, at: THREE.Vector3, d: THREE.Vector3, n: THREE.Vector3, h = 1) { const k = B['middle_01_' + s].position.length() / REACH * h * (s === 'r' ? 1 : -1), D = d.clone().normalize(), N = n.clone().addScaledVector(D, -n.dot(D)).normalize(), a = Math.abs(k); return at.clone().addScaledVector(D, -PINCH[0] * a).addScaledVector(N, -PINCH[1] * a).addScaledVector(new V().crossVectors(N, D), PINCH[2] * k); }
 const q0 = new Q(), q1 = new Q();
 /** Sets the fingers. h is how big the person is, w how much of it to take. */
 export function fingers(B: Bones, s: Side, g: Hold, h = 1, w = 1, g0?: Hold) {

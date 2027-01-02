@@ -341,6 +341,12 @@ You cannot start this one. Very rarely, about once in twelve hours of play, a bl
 
 The people who live on Mars are happy to help. Five parts for a ship are spread over the crater: one drives in circles, one is stuck in a dune, one is inside a dust devil, and one is somebody's chair. Carry them to the pad, fit them, and pump the ship full of cold brew. Everyone who was struck on the same campus works on the same ship. In a hurry? Ask Dozz to throw you home, but then there is no reward.
 
+### Hot brick
+
+Some bricks in Red Square are loose. Walk up to one and choose **Steal a brick**. Desmond, in the Sylvan Grove near the bottom of campus, pays $100 for each one and does not ask questions.
+
+Campus security does. Officers drop in by parachute and go for the brick. Step sideways or jump when one lunges, and mash `Space` if one gets hold of you. A car is faster, as long as it keeps moving: stand still and the Priuses land around you while the officers work on the doors. You can carry up to five bricks, and friends can steal their own.
+
 ### Gubby's 20 Cups
 
 **Gubby**, a short walk north of the fountain, is very thirsty. Fill cups at the fountain or at the drinking fountains beside the paths, carry up to four at a time and walk back without spilling. Friends can help. Then see what twenty cups do.

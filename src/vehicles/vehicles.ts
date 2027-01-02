@@ -57,6 +57,12 @@ export class Vehicles {
     if (walks) { const C = 25, cell = new Map<string, number[]>(), at2 = (x: number, z: number) => Math.floor(x / C) + '_' + Math.floor(z / C); for (let i = 0; i < own; i++) if (used[i]) { const q = at2(P.n[i * 2], P.n[i * 2 + 1]); (cell.get(q) ?? cell.set(q, []).get(q)!).push(i); }
       for (const t of pid.values()) { const x = P.n[t * 2], z = P.n[t * 2 + 1]; let b = -1, bd = 22; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const m of cell.get(at2(x + i * C, z + j * C)) ?? []) { const d = Math.hypot(P.n[m * 2] - x, P.n[m * 2 + 1] - z); if (d < bd) { bd = d; b = m; } } if (b >= 0) P.e.push({ a: t, b, p: [x, z, P.n[b * 2], P.n[b * 2 + 1]], l: Math.max(.1, bd), w: 2, c: 'foo' }); } }
   }
+  private home?: { car: NavGraph; sig?: Signals; lanes: Map<string, [number, number, number][]>; dead: Set<number> };
+  /** Puts traffic on the streets of another campus, or back on Seattle's (null). */
+  move(g: { n: number[]; e: NavEdge[] } | null) {
+    if (this.cur) this.leave(true); for (const c of this.traffic) this.rmCar(c); this.traffic.length = 0; this.lockN.clear(); this.busLane.clear(); this.near = []; this.nearAt.x = 1e9; const h = this.home;
+    if (g) { this.home ??= { car: this.car, sig: this.sig, lanes: this.lanes, dead: this.dead }; this.car = graph(g); this.sig = new Signals([]); this.lanes = new Map(); this.mapLanes(); this.dead = deadEnds(this.car.e, this.car.adj, e => e.c !== 'ser'); } else if (h) { this.car = h.car; this.sig = h.sig; this.lanes = h.lanes; this.dead = h.dead; this.home = undefined; }
+  }
   /** Where traffic drives, sampled every 2 m: 0 = a lane centre, otherwise half the road width at a centreline. */
   private lanes = new Map<string, [number, number, number][]>();
   private mapLanes() {

@@ -2,6 +2,8 @@
 import { btn, h } from './dom';
 
 const NEWS: [string, string, string][] = [
+  ['brick', 'Hot brick', 'Steal a brick from Red Square and get it to Desmond in the Sylvan Grove. Campus security is watching. From space.'],
+  ['redsquare', 'Red Square and Kane Hall', 'Rebuilt from photos, along with new ground, trees and shrubs all over campus.'],
   ['storm', 'The big storm', 'It almost never happens. When the sky goes black over campus, lightning picks somebody. You will not stay on campus.'],
   ['crashes', 'Real car crashes', 'Cars bounce, dent and roll over. Hit a bike and its rider goes flying. Get hit yourself and so do you.'],
   ['loop', 'The Loop', 'Light rail under campus. Go down from the street, board and ride.'],

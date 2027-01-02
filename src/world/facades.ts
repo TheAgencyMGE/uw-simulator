@@ -8,6 +8,7 @@ import { PLAIN, SID, STYLES, layer, bays } from './spec';
 import { udLook } from './ud/looks';
 import { fronted } from './ud/shops';
 import { homeOf } from './homes';
+import { CAMPUS_FAC } from './campuses/looks';
 import { toWorld } from './suzzallo/plan';
 import { Edge, type Mat, type Portal, mould, face, frust, buttress, battlements, balustrade, portal, glassDoor, gablet, oriel, blades, hoods, barrel, tone, tower, folds, banner, spire, steeple } from './parts';
 
@@ -163,7 +164,7 @@ function city(b: BData): Fac | null {
   if (b.s === 'concrete' && b.uw === undefined) return { c: b.c, t: '#b9b2a4', b: [[1, 'lobby', DK, -.3], [0, h < .5 ? 'bandc' : 'vconc']], ft: [['str', 1, 'fascia', b.c, .8], ['cor', 'fascia', 1, b.c]], door: { g: 3.4, h: 3, can: 2.4 } };
   return null;
 }
-export function facOf(b: BData): Fac | null { const f = FAC[b.i]; if (f) return f; let a = auto.get(b.i); if (a === undefined) auto.set(b.i, a = udLook(b) ?? city(b)); return a; }
+export function facOf(b: BData): Fac | null { const f = FAC[b.i] ?? CAMPUS_FAC[b.i]; if (f) return f; let a = auto.get(b.i); if (a === undefined) auto.set(b.i, a = udLook(b) ?? city(b)); return a; }
 /** Survey corrections and colours, before anything is built. */
 /** Small buildings under trees, whose lidar height is the height of the tree. */
 const UNDER: Record<number, number> = { 4181: 3.6, 4557: 4.6 };

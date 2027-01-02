@@ -11,7 +11,7 @@ import { Phone } from './phone';
 import { character, pauseMenu, settings } from './menu';
 import { minimap, openMap, type Pick } from './map';
 import { Social } from './social';
-import { h } from './dom';
+import { h, SOON } from './dom';
 import { tappable, touch } from './touch';
 export { h, esc } from './dom';
 
@@ -87,7 +87,8 @@ export class UI {
     });
   }
   /** Numbered buttons. Empty options are left out but keep their place in the count. */
-  private options(opts: string[], pick: (i: number) => void) { const L = opts.map((t, i) => ({ t, i })).filter(o => o.t), c = L.length > 12 ? 3 : L.length > 5 ? 2 : 1, g = h('div', 'opt'); if (c > 1) g.style.cssText = `grid-auto-flow:column;grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${Math.ceil(L.length / c)},auto)`; L.forEach(({ t, i }, k) => { const b = h('button'); b.append(h('em', '', k < 9 ? String(k + 1) : ''), t); b.onclick = () => { G.snd.ui('click'); pick(i); }; g.append(b); }); return g; }
+  /** An option that starts with SOON is shown grey and cannot be picked. */
+  private options(opts: string[], pick: (i: number) => void) { const L = opts.map((t, i) => ({ t, i })).filter(o => o.t), c = L.length > 12 ? 3 : L.length > 5 ? 2 : 1, g = h('div', 'opt'); if (c > 1) g.style.cssText = `grid-auto-flow:column;grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${Math.ceil(L.length / c)},auto)`; L.forEach(({ t, i }, k) => { const b = h('button'), soon = t.startsWith(SOON); b.append(h('em', '', k < 9 ? String(k + 1) : ''), soon ? t.slice(SOON.length) : t); if (soon) { b.disabled = true; b.classList.add('soon'); b.append(h('span', 'soonb', 'Coming soon')); } b.onclick = () => { G.snd.ui('click'); pick(i); }; g.append(b); }); return g; }
   choose(title: string, opts: string[]): Promise<number> { return new Promise(ok => { const el = this.modal('choose', undefined, { esc: () => fin(-1) }), M = this.stack.at(-1)!, fin = (n: number) => { this.drop(M); ok(n); }; el.classList.add('clear'); const d = h('div', 'dlg'), g = this.options(opts, fin); d.append(h('h3', '', title), g); el.append(d); (g.firstChild as HTMLElement).focus(); }); }
   /** One line of free text. Empty when the player backs out. */
   ask(title: string, hint: string): Promise<string> { return new Promise(ok => { const el = this.modal('choose', undefined, { esc: () => fin('') }), M = this.stack.at(-1)!, fin = (t: string) => { this.drop(M); ok(t); }; el.classList.add('clear'); const d = h('div', 'dlg'), f = h('form', 'asks'), q = h('input', 'fld'), b = h('button', 'btn', 'Ask'); q.placeholder = hint; q.ariaLabel = title; q.maxLength = 120; q.autocomplete = 'off'; f.append(q, b); f.onsubmit = e => { e.preventDefault(); fin(q.value.trim()); }; d.append(h('h3', '', title), f); el.append(d); q.focus(); }); }
@@ -130,5 +131,5 @@ export class UI {
   private areaT = 0; private areaN = '';
   private area() { if (G.mission?.away) return G.mission.where; if (G.loop?.label) return G.loop.label; if (G.t - this.areaT < 1 && this.areaN) return this.areaN; this.areaT = G.t; const { x, z } = G.player.p; let n = '', bd = 46; for (const p of G.world.meta.places) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; n = p.n; } }
     // finding a named place for the first time gives XP (places only, not streets)
-    if (n && bd < 30 && G.playing && !G.player.frozen && !G.s.found.includes('p:' + n)) { G.s.found.push('p:' + n); const r = G.econ.reward('place', n); if (r.xp) this.toast(`New place: ${n}`, 'note', 'Found'); } if (!n) { let b = 13; for (const e of G.veh.car.e) { if (!e.n) continue; for (let j = 0; j + 3 < e.p.length; j += 2) { const dx = e.p[j + 2] - e.p[j], dz = e.p[j + 3] - e.p[j + 1], l = dx * dx + dz * dz || 1, t = clamp(((x - e.p[j]) * dx + (z - e.p[j + 1]) * dz) / l, 0, 1), d = Math.hypot(x - e.p[j] - dx * t, z - e.p[j + 1] - dz * t); if (d < b) { b = d; n = e.n; } } } } return this.areaN = n || (z < -120 ? 'North campus' : 'Central campus'); }
+    if (n && bd < 30 && G.playing && !G.player.frozen && !G.s.found.includes('p:' + n)) { G.s.found.push('p:' + n); const r = G.econ.reward('place', n); if (r.xp) this.toast(`New place: ${n}`, 'note', 'Found'); } if (!n) { let b = 13; for (const e of G.veh.car.e) { if (!e.n) continue; for (let j = 0; j + 3 < e.p.length; j += 2) { const dx = e.p[j + 2] - e.p[j], dz = e.p[j + 3] - e.p[j + 1], l = dx * dx + dz * dz || 1, t = clamp(((x - e.p[j]) * dx + (z - e.p[j + 1]) * dz) / l, 0, 1), d = Math.hypot(x - e.p[j] - dx * t, z - e.p[j + 1] - dz * t); if (d < b) { b = d; n = e.n; } } } } return this.areaN = n || (G.trip.at ? G.trip.name(G.trip.at) : z < -120 ? 'North campus' : 'Central campus'); }
 }
