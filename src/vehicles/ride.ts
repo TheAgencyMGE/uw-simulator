@@ -21,11 +21,13 @@ export function fit(kind: string, b: Baked): Fit {
 const T = new V(), P = new V(), side = new V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), E = new THREE.Euler(), mix = (a: number, b: number, t: number) => a + (b - a) * t, ss = (t: number) => t * t * (3 - 2 * t);
 /** The mixer skips bones whose clip value did not change, so last frame's offsets are removed before new ones are added. */
 const memo = new WeakMap<THREE.Object3D, { base: THREE.Quaternion; posed: THREE.Quaternion }>();
-export function unpose(pr: Person) { for (const k in pr.bones) { const b = pr.bones[k], m = memo.get(b); if (!m) memo.set(b, { base: b.quaternion.clone(), posed: new THREE.Quaternion(9, 9, 9, 9) }); else { if (b.quaternion.equals(m.posed)) b.quaternion.copy(m.base); m.base.copy(b.quaternion); } } }
+/** Gives the clip its bones back before anything else moves them, so the small idle movements of npc/alive.ts never pile up on a pose. Person.update calls it. */
+function relax(pr: Person) { for (const k in pr.bones) { const b = pr.bones[k], m = memo.get(b); if (m && b.quaternion.equals(m.posed)) b.quaternion.copy(m.base); } }
+export function unpose(pr: Person) { pr.relax = relax; for (const k in pr.bones) { const b = pr.bones[k], m = memo.get(b); if (!m) memo.set(b, { base: b.quaternion.clone(), posed: new THREE.Quaternion(9, 9, 9, 9) }); else { if (b.quaternion.equals(m.posed)) b.quaternion.copy(m.base); m.base.copy(b.quaternion); } } }
 /** Marks the current bone rotations as this frame's pose, so unpose can take them off next frame. */
 export function keepPose(pr: Person) { for (const k in pr.bones) memo.get(pr.bones[k])!.posed.copy(pr.bones[k].quaternion); }
 /** Gives the skeleton back to the clips when the rider gets off. */
-export function endPose(pr: Person) { unpose(pr); for (const k in pr.bones) memo.delete(pr.bones[k]); }
+export function endPose(pr: Person) { unpose(pr); for (const k in pr.bones) memo.delete(pr.bones[k]); pr.relax = undefined; }
 /** Bends the arms on top of whatever clip is playing. f gets the bones. Undo with endPose. */
 export function armPose(pr: Person, f: (B: Person['bones']) => void) { unpose(pr); pr.root.updateWorldMatrix(true, true); f(pr.bones); for (const b in pr.bones) memo.get(pr.bones[b])!.posed.copy(pr.bones[b].quaternion); }
 /** Puts one or both hands at points in the world, on top of whatever clip is playing. out: how far the elbows stick out, down: how far they hang. curl closes the fingers. Undo with endPose. */

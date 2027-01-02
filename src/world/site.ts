@@ -1,5 +1,5 @@
-/** Pullman, Washington: the WSU campus from OpenStreetMap on surveyed ground, with the wheat hills around it under real aerial photographs.
- * It stands far away in the same world as UW and is only there while a mission needs it. The chunks come through the normal city streamer. */
+/** Places a long way from Seattle: the WSU campus in Pullman, UW Tacoma and UW Bothell. Each is made from OpenStreetMap on surveyed ground, with the country around it under real aerial photographs.
+ * They stand in far corners of the same world and are only there while somebody is visiting. The chunks come through the normal city streamer. */
 import { still } from '../core/shed';
 import * as THREE from 'three';
 import { readGrid } from '../../server/grid.js';
@@ -8,28 +8,31 @@ import { Kit, KM } from './kit';
 import type { Landmark } from './landmarks';
 import type { SiteGrids, Grid, Terrain, BData } from './types';
 
-/** The middle of the WSU campus in world coordinates. */
-export const SITE = { x: 30080, z: -30080 };
+export type Place = 'wsu' | 'tacoma' | 'bothell';
+/** The middle of each place in world coordinates. */
+export const SITES: Record<Place, { x: number; z: number }> = { wsu: { x: 30080, z: -30080 }, tacoma: { x: 30080, z: 30080 }, bothell: { x: -30080, z: 30080 } };
+const SITE = SITES.wsu;
 /** Buildings with a hand-made model here instead of the shape from the map: Martin Stadium. */
 export const SITE_SKIP = [201258];
-export interface SiteInfo { x: number; z: number; fine: Grid; hills: Grid; box: [number, number, number, number]; chunks: [number, number][]; names: { n: string; x: number; z: number; h: number }[] }
-/** True for ground that belongs to Pullman. */
-export const atSite = (x: number, z: number) => Math.abs(x - SITE.x) < 12000 && Math.abs(z - SITE.z) < 12000;
+export interface SiteInfo { x: number; z: number; fine: Grid; hills: Grid; box: [number, number, number, number]; chunks: [number, number][]; names: { n: string; x: number; z: number; h: number; /** Building number, floor area, floors and front door, for the campuses you can walk around. */ i?: number; a?: number; f?: number; en?: [number, number]; /** Other names people type. */ k?: string[] }[]; places?: { n: string; x: number; z: number }[]; /** Creeks, ponds and salt water: surface height, shore and islands. */ water?: { y: number; p: number[]; h: number[][] }[]; rails?: { k: string; p: number[] }[]; roofs?: { n: string; p: number[]; y: number }[]; roads?: { w: number; p: number[]; n: string }[] }
+/** Which of the places a point belongs to, or null in and around Seattle. */
+export const siteAt = (x: number, z: number): Place | null => { if (Math.abs(x) < 18080) return null; for (const k in SITES) { const s = SITES[k as Place]; if (Math.abs(x - s.x) < 12000 && Math.abs(z - s.z) < 12000) return k as Place; } return null; };
+export const atSite = (x: number, z: number) => siteAt(x, z) !== null;
 
-let got: Promise<{ info: SiteInfo; grids: SiteGrids; near: THREE.Texture; far: THREE.Texture }> | undefined;
+const got: { [K in Place]?: Promise<{ info: SiteInfo; grids: SiteGrids; near: THREE.Texture; far: THREE.Texture }> } = {};
 /** Downloads everything but the chunks. Asking again gives the same copy. */
-export function loadSite(r: THREE.WebGLRenderer) {
-  return got ??= (async () => {
+export function loadSite(r: THREE.WebGLRenderer, k: Place = 'wsu') {
+  return got[k] ??= (async () => {
     const F = async (f: string) => { const q = await fetch('data/' + f); if (!q.ok) throw new Error(`Missing game data: ${f}`); return q; }, L = new THREE.TextureLoader(), ext = import.meta.env.DEV ? 'jpg' : 'webp';
-    const [info, f, g, near, far] = await Promise.all([F('wsu.json').then(q => q.json() as Promise<SiteInfo>), F('wsu.bin').then(q => q.arrayBuffer()), F('wsu_hills.bin').then(q => q.arrayBuffer()), L.loadAsync(`data/wsu_near.${ext}`), L.loadAsync(`data/wsu_far.${ext}`)]);
+    const [info, f, g, near, far] = await Promise.all([F(k + '.json').then(q => q.json() as Promise<SiteInfo>), F(k + '.bin').then(q => q.arrayBuffer()), F(k + '_hills.bin').then(q => q.arrayBuffer()), L.loadAsync(`data/${k}_near.${ext}`), L.loadAsync(`data/${k}_far.${ext}`)]);
     for (const t of [near, far]) { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; r.initTexture(t); } return { info, grids: { fine: info.fine, f: readGrid(f), hills: info.hills, g: readGrid(g) }, near, far };
-  })().catch(e => { got = undefined; throw e; });
+  })().catch(e => { got[k] = undefined; throw e; });
 }
 
 /** The hills, and the campus itself as a photograph for the moments before its streets are built. Drawn in the far scene, behind everything local. */
 export function hillMesh(info: SiteInfo, T: Terrain) {
   const H = info.hills, n = H.w, p = new Float32Array(n * H.h * 3), ix: number[] = [], [x0, z0, x1, z1] = info.box;
-  for (let j = 0; j < H.h; j++) for (let i = 0; i < n; i++) { const x = H.x0 + (i + .5) * H.cell, z = H.z0 + (j + .5) * H.cell; p.set([x - SITE.x, T.at(x, z) - (x > x0 - 70 && x < x1 + 70 && z > z0 - 70 && z < z1 + 70 ? 3 : 0), z - SITE.z], (j * n + i) * 3); }
+  for (let j = 0; j < H.h; j++) for (let i = 0; i < n; i++) { const x = H.x0 + (i + .5) * H.cell, z = H.z0 + (j + .5) * H.cell; p.set([x - info.x, T.at(x, z) - (x > x0 - 70 && x < x1 + 70 && z > z0 - 70 && z < z1 + 70 ? info.water ? 9 : 3 : 0), z - info.z], (j * n + i) * 3); }
   for (let j = 0; j + 1 < H.h; j++) for (let i = 0; i + 1 < n; i++) { const a = j * n + i; ix.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
@@ -39,7 +42,7 @@ export function hillMat(info: SiteInfo, near: THREE.Texture, far: THREE.Texture,
   return new THREE.ShaderMaterial({ uniforms: { ...u, sN: { value: near }, sF: { value: far } }, vertexShader: 'varying vec3 w,nr,l;void main(){l=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;nr=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 w,nr,l;uniform sampler2D sN,sF;uniform vec3 haze,sunC,ambC,sun;uniform float fogD,flash;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){vec2 a=(l.xz-vec2(${S2(x0 - SITE.x)},${S2(z0 - SITE.z)}))/vec2(${S2(x1 - x0)},${S2(z1 - z0)}),b=(l.xz-vec2(${S2(H.x0 - SITE.x)},${S2(H.z0 - SITE.z)}))/${S2(H.w * H.cell)};vec2 e=abs(a-.5);float k=1.-smoothstep(.488,.499,max(e.x,e.y));
+void main(){vec2 a=(l.xz-vec2(${S2(x0 - info.x)},${S2(z0 - info.z)}))/vec2(${S2(x1 - x0)},${S2(z1 - z0)}),b=(l.xz-vec2(${S2(H.x0 - info.x)},${S2(H.z0 - info.z)}))/${S2(H.w * H.cell)};vec2 e=abs(a-.5);float k=1.-smoothstep(.488,.499,max(e.x,e.y));
  vec3 c=mix(texture2D(sF,b).rgb,texture2D(sN,a).rgb,k);float d=length(w-cameraPosition),L=dot(c,vec3(.3,.5,.2));c=mix(vec3(L),c,.9)*vec3(.6,.6,.56);c*=.82+.36*mix(.5,n(l.xz*.06)*.6+n(l.xz*.31)*.4,1.-smoothstep(400.,2600.,d));
  vec3 N=normalize(nr);c*=sunC*max(dot(N,sun),0.)*.32+ambC*(.55+.45*N.y)+flash*vec3(.5,.55,.8);float f=1.-exp(-pow(d*fogD*.62,2.));gl_FragColor=vec4(mix(c,haze,clamp(f,0.,.97)),1.);}` });
 }
@@ -99,6 +102,7 @@ function coliseum(T: Terrain): Landmark {
   const x = SITE.x + 388, z = SITE.z - 483, g = new THREE.Group(), k = new Kit(), y = 99 + 18.3; void T; g.position.set(x, y, z); k.cyl(30, 50, 7, { p: [0, 3.2, 0], r: [0, .38, 0], c: '#5d5750', g: .8 }, 8); k.cyl(29, 30.5, 1, { p: [0, 7, 0], r: [0, .38, 0], c: '#8d8578', g: .8 }, 8); for (let i = 0; i < 8; i++) { const a = .38 + Math.PI / 8 + i * Math.PI / 4; k.box(.9, 1, 21, { p: [Math.sin(a) * 40, 4.2, Math.cos(a) * 40], r: [.33, a, 0], c: '#8d8578', g: .8 }); }
   const o = new THREE.Mesh(k.geo(), KM); o.castShadow = o.receiveShadow = true; g.add(o); const col = new Col(); col.box(x, y - .5, z, 60, 7, 60, 1, 0); return { name: 'wsu-beasley', x, z, r: 60, obj: g, col, far: 2600 };
 }
-export async function siteLandmarks(T: Terrain): Promise<Landmark[]> {
+export async function siteLandmarks(T: Terrain, k: Place, info: SiteInfo, water: THREE.Material, arch: THREE.Material): Promise<Landmark[]> {
+  if (k !== 'wsu') return (await import('./campuses/build')).campusLandmarks(T, k, info, water, arch);
   const c = await fetch('data/c/237_-236.json').then(r => r.json() as Promise<{ b: BData[] }>), b = c.b.find(q => q.i === SITE_SKIP[0]), L = [tower(T), coliseum(T)]; if (b?.h?.[0]) L.push(stadium(T, { p: b.p, h: b.h[0] })); return L;
 }

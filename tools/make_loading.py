@@ -108,6 +108,10 @@ if __name__ == '__main__':
         'gleeb': lambda n: figure(S, n, bright=1.05, sat=1.25), 'flung': lambda n: figure(S, n, stand=True, bright=1.1, high=1040), 'wreck': lambda n: figure(S, n, stand=True, bright=1.1, high=900, sat=1.2), 'hawk': lambda n: figure(S, n, stand=True, bright=1.7, high=640, outline=4),
         'mars': lambda n: place(S, n, ['#6a2418', '#b8482a', '#ee8248', '#ffbe7c', '#ffeac0'], line='#7a2c1c'), 'storm': lambda n: place(S, n, ['#141a3c', '#2e3a74', '#5868ac', '#93a8d8', '#e6ecff'], line='#10142e', own=.35),
         'way': lambda n: place(S, n, ['#1f4d3a', '#3f8a56', '#8cc46a', '#d8e48c', '#fff8d0'], line='#24523e', crop=(.2, .05, 1, .92)), 'sta': lambda n: place(S, n, ['#4a2468', '#a04684', '#f0787a', '#ffb878', '#ffedbc'], line='#54286c'),
+        'tac1': lambda n: place(S, n, ['#5a2320', '#b04a34', '#ee8a58', '#ffc98a', '#fff2cc'], line='#5e2a24'), 'tac2': lambda n: place(S, n, ['#2f1f6e', '#6a4ab8', '#b48be0', '#f2c0dc', '#fff0dc'], line='#33236a'),
+        'tac3': lambda n: place(S, n, ['#12405c', '#2f7ca0', '#7cc0cc', '#d2ead6', '#fff4d6'], line='#164862'), 'tac4': lambda n: place(S, n, ['#6a2e18', '#c8662c', '#f7a44c', '#ffd27c', '#fff3c4'], line='#6c341e'),
+        'bot1': lambda n: place(S, n, ['#5c2630', '#b0503e', '#ec9160', '#ffcb90', '#fff1d0'], line='#5e2c30'), 'bot2': lambda n: place(S, n, ['#1c4a40', '#3c8a62', '#90c67c', '#dcea9c', '#fffad6'], line='#205044'),
+        'bot3': lambda n: place(S, n, ['#3a2470', '#7a4cb4', '#cc82c4', '#ffb4a4', '#ffe8b8'], line='#3e2a70'), 'bot4': lambda n: place(S, n, ['#1a3e66', '#3c7cb0', '#84bede', '#d0e8e6', '#fff4d4'], line='#1e446c'),
         'red': lambda n: place(S, n, ['#3f2378', '#8a45b5', '#ea74a8', '#ffab86', '#ffe3a2'], line='#4a2a78', crop=(.08, 0, 1, .9)),
     }
     for k in want or J: J[k](k)

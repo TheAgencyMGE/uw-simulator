@@ -162,10 +162,26 @@ function building(b: BData, g: Geo, col: Col | null, near: boolean) {
   }
 }
 
+// ---------- foundation planting
+/** Depth of the planting beds along walls. */
+const BED = 2.1;
+/** Campus buildings that are drawn from the survey have shrubs along their walls. The landmarks bring their own. */
+const planted = (b: BData, skip: number[]) => b.uw !== undefined && !b.bg && b.e > 4 && !skip.includes(b.i) && b.p.length >= 6;
+const doors = (b: BData): number[][] => (b.en ?? []) as number[][];
+/** Shrubs in drifts of one kind along each wall, tall ones at the back and grass or low ones in front. */
+function foundation(d: ChunkData, scatter: number[], skip: number[], cx: number, cz: number) {
+  for (const b of d.b ?? []) if (planted(b, skip)) {
+    const q = pts(b.p), R = new Rng(b.i * 131 + 7), A = q.reduce((s, p, i) => { const o = q[(i + 1) % q.length]; return s + p[0] * o[1] - o[0] * p[1]; }, 0), sg = A > 0 ? 1 : -1, pair = [[1, 0], [2, 3], [1, 3], [0, 3], [2, 0]][R.i(5)], en = doors(b);
+    for (let i = 0; i < q.length; i++) { const [ax, az] = q[i], [bx, bz] = q[(i + 1) % q.length], L = Math.hypot(bx - ax, bz - az); if (L < 3) continue; const ux = (bx - ax) / L, uz = (bz - az) / L, nx = uz * sg, nz = -ux * sg; let run = 0, gap = false;
+      for (let u = .9; u < L - .7; u += R.r(.95, 1.3)) { if (run-- <= 0) { run = 3 + R.i(6); gap = R.n() < .16; } const back = R.r(.82, 1), front = R.r(.6, .85), jog = R.r(-.12, .12), turn = R.r(0, 6.28), skipF = R.n() < .3; if (gap) continue;
+        for (const [o, k, s] of [[.86 + jog, pair[0], back], ...(skipF ? [] : [[1.6 + jog, pair[1], front * (pair[1] ? .9 : .7)]])]) { const x = ax + ux * (u + (o > 1.2 ? .5 : 0)) + nx * o, z = az + uz * (u + (o > 1.2 ? .5 : 0)) + nz * o; if (x < cx * CH || x >= (cx + 1) * CH || z < cz * CH || z >= (cz + 1) * CH || en.some(e => Math.hypot(e[0] - x, e[1] - z) < 2.8)) continue; scatter.push(k, x, z, s, turn); } } }
+  }
+}
+
 // ---------- surface masks
 type Ctx = OffscreenCanvasRenderingContext2D;
 const K1: Record<string, string> = { A: '#f00', M: '#b04f00', C: '#0f0', B: '#00f', P: '#f00', Q: '#f00', U: '#0f0', J: '#0f0', N: '#f00', R: '#0f0' }, K2: Record<string, string> = { S: '#f00', W: '#f00', D: '#906', T: '#0f0', G: '#00f', H: '#00f' };
-function masks(cx: number, cz: number, d: ChunkData, n: number) {
+function masks(cx: number, cz: number, d: ChunkData, n: number, skip: number[]) {
   const x0 = cx * CH, z0 = cz * CH, mk = () => { const c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true })!; c.fillStyle = '#000'; c.fillRect(0, 0, n, n); const s = (n - 2) / CH; c.setTransform(s, 0, 0, s, 1 - x0 * s, 1 - z0 * s); c.lineJoin = 'round'; return c; };
   const a = mk(), b = mk(), p = mk(), path = (c: Ctx, q: number[], close: boolean) => { c.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) c.lineTo(q[i], q[i + 1]); if (close) c.closePath(); };
   const both = (k: string, f: (c: Ctx) => void) => { a.fillStyle = a.strokeStyle = K1[k] ?? '#000'; b.fillStyle = b.strokeStyle = K2[k] ?? '#000'; f(a); f(b); };
@@ -211,11 +227,18 @@ function masks(cx: number, cz: number, d: ChunkData, n: number) {
   const t = d.t ?? []; for (let i = 0; i < t.length; i += 5) { const r = t[i + 4] * 1.15, gr = ao.createRadialGradient(t[i], t[i + 1], 0, t[i], t[i + 1], r); gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(.6, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); ao.fillStyle = gr; ao.beginPath(); ao.arc(t[i], t[i + 1], r, 0, 7); ao.fill(); }
   const lt = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true })!; lt.fillStyle = '#000'; lt.fillRect(0, 0, N, N); lt.setTransform(s, 0, 0, s, 1 - x0 * s, 1 - z0 * s); lt.globalCompositeOperation = 'lighter';
   for (const q of d.p ?? []) if (q[0] === 'streetlamp' || q[0] === 'udpole' || q[0] === 'lamp' || q[0] === 'avelamp' || q[0] === 'udshelter' || q[0] === 'busstop' || q[0] === 'uvlamp' || q[0] === 'uvlot') { const o = q[0] === 'streetlamp' || q[0] === 'udpole' ? 2.2 : 0, R = o ? 15 : q[0] === 'lamp' || q[0] === 'avelamp' || q[0] === 'uvlamp' ? 10 : q[0] === 'uvlot' ? 14 : 5, x = q[1] + Math.sin(q[3]) * o, z = q[2] + Math.cos(q[3]) * o, gr = lt.createRadialGradient(x, z, 0, x, z, R); gr.addColorStop(0, '#d8d8d8'); gr.addColorStop(.35, '#8a8a8a'); gr.addColorStop(.7, '#343434'); gr.addColorStop(1, '#000'); lt.fillStyle = gr; lt.beginPath(); lt.arc(x, z, R, 0, 7); lt.fill(); }
+  // which way each walk runs, 1 to 254 over half a turn, so its slabs can be laid along it; 0 on squares, drives and everything else
+  const dir = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true })!; dir.fillStyle = '#000'; dir.fillRect(0, 0, N, N); dir.setTransform(s, 0, 0, s, 1 - x0 * s, 1 - z0 * s);
+  const along = (q: number[], w: number) => { for (let i = 0; i + 3 < q.length; i += 2) { const l = Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]) || 1, ux = (q[i + 2] - q[i]) / l * w * .3, uz = (q[i + 3] - q[i + 1]) / l * w * .3, v = 1 + Math.round(((Math.atan2(q[i + 3] - q[i + 1], q[i + 2] - q[i]) + Math.PI) % Math.PI) / Math.PI * 253); dir.strokeStyle = `rgb(${v},${v},${v})`; dir.lineWidth = w; dir.beginPath(); dir.moveTo(q[i] - ux, q[i + 1] - uz); dir.lineTo(q[i + 2] + ux, q[i + 3] + uz); dir.stroke(); } };
+  for (const r of rs) if (road(r) && !r.sv && r.c[0] !== 'm') along(r.p, r.w + 11); /* 255: the roadway itself, which has no sidewalk joints */ dir.strokeStyle = '#fff'; for (const r of rs) if (road(r)) { dir.lineWidth = r.w + .3; dir.beginPath(); path(dir as unknown as Ctx, r.p, false); dir.stroke(); } dir.fillStyle = '#000'; for (const q of d.a ?? []) if (K1[q.k] === '#0f0') { dir.beginPath(); path(dir as unknown as Ctx, q.p, true); q.h?.forEach(h => path(dir as unknown as Ctx, h, true)); dir.fill('evenodd'); } for (const r of rs) if (!road(r) && r.k === 'C') along(r.p, r.w + .8);
+  // bark mulch along the foot of campus buildings and around their trees, wherever the ground there turns out to be lawn
+  const bed = n > 400 ? mk() : null; if (bed) { bed.fillStyle = bed.strokeStyle = '#fff'; for (const q of d.b ?? []) if (planted(q, skip)) { bed.lineWidth = BED * 2; bed.beginPath(); path(bed, q.p, true); bed.stroke(); bed.fillStyle = '#000'; for (const e of doors(q)) { bed.beginPath(); bed.arc(e[0], e[1], 2.6, 0, 7); bed.fill(); } bed.fillStyle = '#fff'; } for (let i = 0; i < t.length; i += 5) if (t[i] > -500 && t[i + 3] !== 1) { bed.beginPath(); for (let k = 0; k <= 14; k++) { const a = k / 14 * 6.2832, r = (.62 + t[i + 2] * .022) * (1 + .1 * Math.sin(k * 2.7 + t[i])); bed.lineTo(t[i] + Math.cos(k === 14 ? 0 : a) * r, t[i + 1] + Math.sin(k === 14 ? 0 : a) * r); } bed.fill(); } }
+  const dbed = bed?.getImageData(0, 0, n, n).data, dd = dir.getImageData(0, 0, N, N).data;
   const dl = lt.getImageData(0, 0, N, N).data;
   const da = a.getImageData(0, 0, n, n).data, db = b.getImageData(0, 0, n, n).data, dp = p.getImageData(0, 0, n, n).data, dao = ao.getImageData(0, 0, N, N).data;
   const t1 = new Uint8Array(n * n * 4), t2 = new Uint8Array(N * N * 4), t3 = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) { const k = i * 4; t1[k] = da[k]; t1[k + 1] = da[k + 1]; t1[k + 2] = da[k + 2]; t1[k + 3] = db[k]; t3[k] = dp[k]; t3[k + 1] = dp[k + 1]; t3[k + 2] = dp[k + 2]; t3[k + 3] = dl[((i / n >> 1) * N + ((i % n) >> 1)) * 4]; }
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 4, u = (Math.min(n - 1, j * 2) * n + Math.min(n - 1, i * 2)) * 4; t2[k] = db[u + 1]; t2[k + 1] = db[u + 2]; t2[k + 2] = dao[k]; t2[k + 3] = 255; }
+  for (let i = 0; i < n * n; i++) { const k = i * 4; t1[k] = da[k]; t1[k + 1] = da[k + 1]; t1[k + 2] = da[k + 2]; t1[k + 3] = dbed && dbed[k] > db[k] && da[k] + da[k + 1] + da[k + 2] + db[k + 1] + db[k + 2] < 60 ? dbed[k] : db[k]; t3[k] = dp[k]; t3[k + 1] = dp[k + 1]; t3[k + 2] = dp[k + 2]; t3[k + 3] = dl[((i / n >> 1) * N + ((i % n) >> 1)) * 4]; }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 4, u = (Math.min(n - 1, j * 2) * n + Math.min(n - 1, i * 2)) * 4; t2[k] = db[u + 1]; t2[k + 1] = db[u + 2]; t2[k + 2] = dao[k]; t2[k + 3] = dd[k]; }
   return { t1, t2, t3 };
 }
 
@@ -270,7 +293,8 @@ function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: n
     const at = (t: number): [number, number, number, number] => { let i = 1; while (i < acc.length - 1 && acc[i] < t) i++; const u = (t - acc[i - 1]) / (acc[i] - acc[i - 1] || 1), A = q[i - 1], B = q[i], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; return [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u, (B[0] - A[0]) / l, (B[1] - A[1]) / l]; };
     const a = at(0), b = at(L), ya = T.at(a[0], a[1]), yb = T.at(b[0], b[1]), rise = yb - ya, n = Math.max(2, Math.min(90, Math.round(Math.abs(rise) / .16)));
     g.set(P('concrete'), [186, 182, 172]);
-    for (let i = 0; i < n; i++) { const c = at((i + .5) * L / n), yy = Math.max(ya + rise * (i + (rise > 0 ? 1 : 0)) / n, T.at(c[0], c[1])) + .03; g.box(c[0], yy - .7, c[1], L / n + .02, .7, s.w, c[2], c[3]); }
+    for (let i = 0; i < n; i++) { const c = at((i + .5) * L / n), yy = Math.max(ya + rise * (i + (rise > 0 ? 1 : 0)) / n, T.at(c[0], c[1])) + .03; if (s.k) { const m = Math.round(s.w / .5) * 2, q = s.w / m; for (let j = 0; j < m; j++) { const o = (j + .5) * q - s.w / 2, h = ((Math.abs(j + .5 - m / 2) | 0) + i) % 9; g.set(P('concrete'), h < 3 ? [92, 58, 148] : h < 5 ? [196, 180, 222] : h < 7 ? [226, 222, 214] : [140, 108, 186]); g.box(c[0] - c[3] * o, yy - .7, c[1] + c[2] * o, L / n + .02, .7, q, c[2], c[3]); } g.set(P('concrete'), [186, 182, 172]); }
+      else g.box(c[0], yy - .7, c[1], L / n + .02, .7, s.w, c[2], c[3]); }
     if (Math.abs(rise) > .45) { // one handrail down each side, carried by posts that stand on the steps
       const m = Math.max(1, Math.round(L / 1.35)), top = (t: number) => { const c = at(Math.min(L - .01, t)), k = Math.min(n - 1, Math.floor(t / L * n)); return { c, y: Math.max(ya + rise * (k + (rise > 0 ? 1 : 0)) / n, T.at(c[0], c[1])) + .03 }; };
       g.set(P('metal'), [58, 60, 64]); for (const e of [1, -1]) { let was: V3 | null = null; for (let i = 0; i <= m; i++) { const q = top(Math.min(L - .08, Math.max(.08, L * i / m))), o = e * (s.w / 2 - .09), x = q.c[0] - q.c[3] * o, z = q.c[1] + q.c[2] * o, y = Math.max(q.y, T.at(x, z)), r: V3 = [x, y + .92, z]; g.box(x, y - .25, z, .05, 1.17, .05, q.c[2], q.c[3]); if (was) { g.beam(was, r, .055); g.beam([was[0], was[1] - .42, was[2]], [r[0], r[1] - .42, r[2]], .035); } was = r; } }
@@ -307,8 +331,11 @@ function extras(d: ChunkData, g: Geo, col: Col | null, near: boolean, scatter: n
     }
   });
   for (const a of d.a ?? []) if ((a.k === 'S' && a.sp !== 'bed') || a.k === 'W') { // planting beds and woodland floor
-    const q = pts(a.p), xs = q.map(p => p[0]), zs = q.map(p => p[1]), R = new Rng(Math.round(q[0][0] * 31 + q[0][1] * 17)), n = Math.min(90, Math.abs(areaOf(a.p)) / (a.k === 'S' ? 3.2 : 9));
-    for (let i = 0; i < n; i++) { const x = R.r(Math.min(...xs), Math.max(...xs)), z = R.r(Math.min(...zs), Math.max(...zs)); if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || !inPoly(x, z, a.p) || a.h?.some(h => inPoly(x, z, h))) continue; scatter.push(a.k === 'W' ? 4 : R.i(4), x, z, a.k === 'W' ? R.r(.5, .9) : R.r(.6, 1.25), R.r(0, 6.28)); }
+    const q = pts(a.p), xs = q.map(p => p[0]), zs = q.map(p => p[1]), wood = a.k === 'W', R = new Rng(Math.round(q[0][0] * 31 + q[0][1] * 17) + (wood ? x0 * 7 + z0 * 13 : 0));
+    // Woodland is counted by the part of it inside this square, so a big forest is as thick as a small one.
+    const ax = wood ? Math.max(x0, Math.min(...xs)) : Math.min(...xs), bx = wood ? Math.min(x0 + CH, Math.max(...xs)) : Math.max(...xs), az = wood ? Math.max(z0, Math.min(...zs)) : Math.min(...zs), bz = wood ? Math.min(z0 + CH, Math.max(...zs)) : Math.max(...zs); if (bx <= ax || bz <= az) continue;
+    const n = wood ? Math.min(900, (bx - ax) * (bz - az) / 9) : Math.min(90, Math.abs(areaOf(a.p)) / 3.2);
+    for (let i = 0; i < n; i++) { const x = R.r(ax, bx), z = R.r(az, bz); if (x < x0 || x >= x0 + CH || z < z0 || z >= z0 + CH || !inPoly(x, z, a.p) || a.h?.some(h => inPoly(x, z, h))) continue; scatter.push(wood ? 4 : R.i(4), x, z, wood ? R.r(.5, 1) : R.r(.6, 1.25), R.r(0, 6.28)); }
   }
 }
 
@@ -335,13 +362,13 @@ async function gen(q: GenReq): Promise<GenRes> {
   const d: ChunkData = q.wild ? await open(q.cx, q.cz) : await fetch(`${base}data/c/${q.cx}_${q.cz}.json`).then(r => r.json()); if (!q.wild) massing(d, q.cx, q.cz, T); looks(d); campusLooks(d); facLooks(d); hallLooks(d); dress(d, q.cx, q.cz); groom(d); if (!q.wild) site(d, q.cx, q.cz, OUT, () => { const k = new UvKit(T, new Geo(q.cx * CH, q.cz * CH), null, false, q.cx, q.cz); k.log = []; village(k); return k.log; });
   for (const r of d.r ?? []) if (r.k === 'C' && !['foo', 'pat', 'ste', 'ped', 'cyc'].includes(r.c)) r.k = 'A';
   const n = q.wild && !d.r!.length ? 8 : q.near ? 768 : 192;
-  const m = masks(q.cx, q.cz, d, n), g = new Geo(q.cx * CH, q.cz * CH), col = q.near ? new Col() : null, scatter: number[] = [], ranges: number[] = [];
+  const m = masks(q.cx, q.cz, d, n, q.skip), g = new Geo(q.cx * CH, q.cz * CH), col = q.near ? new Col() : null, scatter: number[] = [], ranges: number[] = [];
   const soil = (x: number, z: number, r: number) => { const at = (u: number, v: number) => { const i = Math.floor((u - q.cx * CH) * (n - 2) / CH) + 1, j = Math.floor((v - q.cz * CH) * (n - 2) / CH) + 1; if (i < 0 || j < 0 || i >= n || j >= n) return false; const k = (j * n + i) * 4; return m.t1[k] < 70 && m.t1[k + 1] < 70 && m.t1[k + 2] < 70; }; for (let i = 0; i < 12; i++) if (!at(x + Math.cos(i * .524) * r, z + Math.sin(i * .524) * r)) return false; return at(x, z); };
   ROADS = d.r ?? []; SIGNS = q.signs;
   for (const b of d.b ?? []) if (b.i === 4119) b.p = [-647.35, -286.3, -647.76, -231.72, -616.31, -231.4, -615.53, -318.7, -634.55, -318.86, -634.55, -286.3]; // the north entrance of U District station stands in its corner (loop/heads.ts)
   for (const b of d.b ?? []) if (!q.skip.includes(b.i)) { const k = g.idx.length, c = col?.i.length ?? 0; building(b, g, col, q.near && !b.bg); ranges.push(b.i, k, g.idx.length - k, c, (col?.i.length ?? 0) - c); }
   if (!q.wild) { const k = new UvKit(T, g, col, q.near, q.cx, q.cz); village(k); if (q.cx < -2) for (const b of d.b ?? []) if (!q.skip.includes(b.i)) { fronts(k, b); sides(k, b, d.b!); } }
-  extras(d, g, col, q.near, scatter, q.cx, q.cz);
+  extras(d, g, col, q.near, scatter, q.cx, q.cz); if (q.near) foundation(d, scatter, q.skip, q.cx, q.cz);
   { const walls = (d.b ?? []).map(b => pts(b.p)), keep: number[] = []; for (let i = 0; i < scatter.length; i += 5) { const [k, x, z, s, a] = scatter.slice(i, i + 5), r = k === 4 ? .45 * s : .62 * s; if (soil(x, z, r) && !walls.some(w => w.some((p, j) => { const o = w[(j + 1) % w.length], dx = o[0] - p[0], dz = o[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t) < r + .1; }) || inPoly(x, z, w.flat()))) keep.push(k, x, z, s, a); } scatter.length = 0; scatter.push(...keep); }
   if (q.near) { const a = new Dresser(T, g, col, aveSign); for (const b of d.b ?? []) if (!q.skip.includes(b.i)) a.building(b); a.wires(q.cx, q.cz); if (q.cx === -5) a.lines(q.cz); }
   if (q.near) for (const s of q.signs) { // storefronts and fascia signs

@@ -4,7 +4,7 @@ export const pick = <T>(a: T[]) => a[(Math.random() * a.length) | 0];
 export const BYE = ['Keep your head up. I will be above it.', 'Press M. I will hear it.', 'Somebody in Tacoma dropped a couch. Got to go.', 'Stay good. I check.'];
 export const CROWD = ['Is that Siddarth?!', 'HE DID THE LANDING!', 'The pavement! Again!', 'Who pays for that sidewalk?', 'Siddarth! Over here!', 'Is that cape real gold?', 'My midterm can wait.', 'Nobody move. Get your phone.'];
 
-export type Ask = { do: 'fly'; place?: string } | { do: 'weather'; w: 'clear' | 'rain' | 'fog' | 'cloudy' } | { do: 'time'; t: 'morning' | 'noon' | 'sunset' | 'night' } | { do: 'up' | 'car' | 'laser' | 'lap' | 'flip' | 'land' | 'dance' | 'follow' | 'stay' | 'bye' | 'cheer' } | { do: 'say'; t: string };
+export type Ask = { do: 'fly'; place?: string } | /** Another campus, or null for the one in Seattle. */ { do: 'trip'; to: 'tacoma' | 'bothell' | null } | { do: 'weather'; w: 'clear' | 'rain' | 'fog' | 'cloudy' } | { do: 'time'; t: 'morning' | 'noon' | 'sunset' | 'night' } | { do: 'up' | 'car' | 'laser' | 'lap' | 'flip' | 'land' | 'dance' | 'follow' | 'stay' | 'bye' | 'cheer' } | { do: 'say'; t: string };
 
 const RULES: [RegExp, Ask][] = [
   [/\b(laser|lazer|heat vision|eye beams?|burn|eyes)\b/, { do: 'laser' }],
@@ -50,6 +50,7 @@ const GO = /\b(fly|flight|take|bring|carry|drop|lift|go|get)\b.*?\b(me|us)?\b.*?
 export function understand(text: string, names: string[]): Ask {
   const t = text.toLowerCase().replace(/[’]/g, "'").replace(/[^a-z0-9'$.?& -]/g, ' ').replace(/\s+/g, ' ').trim(); if (!t) return { do: 'say', t: 'Silence. My favorite request.' };
   const word = (n: string) => new RegExp(`(^|[^a-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(t), best = names.filter(n => n.length > 2 && word(n)).sort((a, b) => b.length - a.length)[0], m = GO.exec(t), wantsGo = !!m || /\b(fly|flight)\b/.test(t);
+  if (wantsGo || t.length < 24) { const c = /\b(uwt|tacoma)\b/.test(t) ? 'tacoma' : /\b(uwb|bothell|cascadia)\b/.test(t) ? 'bothell' : /\b(seattle|main campus|back home)\b/.test(t) ? null : undefined; if (c !== undefined && !(best && best.length > 10)) return { do: 'trip', to: c }; }
   if (wantsGo) { if (/\bhome\b/.test(t) && !best) return { do: 'say', t: 'You are standing in it. Home is the campus. Pick a building.' }; if (best) return { do: 'fly', place: best }; const r = m?.[4]?.replace(/^(the|a|my|some)\s+/, '').replace(/\?|please|now/g, '').trim(); if (r && r.length > 2) { const q = names.find(n => n.startsWith(r)) ?? names.find(n => n.includes(r)); if (q) return { do: 'fly', place: q }; } if (/\bfly\b/.test(t) && !/how do|can you fly\b/.test(t) || m) if (!RULES.some(([x]) => x.test(t))) return { do: 'fly' }; }
   for (const [r, a] of RULES) if (r.test(t)) return a; if (best && t.length < best.length + 12) return { do: 'fly', place: best };
   for (const [r, a] of SAY) if (r.test(t)) return { do: 'say', t: pick(a) }; return { do: 'say', t: pick(IDK) };

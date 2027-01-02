@@ -9,9 +9,14 @@ import { Hero } from './body';
 import { FX } from './fx';
 import { NAMES, SPECS, solve, type Pose } from './poses';
 import { BYE, CROWD, pick, understand, type Ask } from './lines';
+import { HOME, type Campus } from '../game/trip';
+import { siteAt } from '../world/site';
+import { SOON } from '../ui/dom';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, SEAT = new V(.1, .1, .36), SIDE = new Q().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0)), SOLID = () => grp(CG.CHAR, CG.TERRAIN | CG.BUILD | CG.PROP | CG.CAR);
 const ease = (k: number) => k * k * (3 - 2 * k);
+/** Why he will not leave town with you right now, or nothing. */
+const goodToGo = () => G.mission?.mine || G.race.s.phase !== 'idle' || G.trials.run || G.royale?.on ? 'Finish what you started here first. I will wait.' : '';
 interface Place { x: number; z: number; n: string }
 interface Job { f: (dt: number) => boolean; ok: () => void }
 
@@ -130,10 +135,15 @@ export class SS {
   private setting: ((k: number) => void) | null = null; private setK = 0;
   /** Gives control back, whatever state the flight was in. */
   private release() { const P = G.player; this.hold.end(P.person.bones); this.setting = null; this.rw = 0; if (P.mode === 'busy' && this.flying) { P.mode = 'foot'; P.col.setEnabled(true); if (this.look0) P.first = true; if (this.safe && P.p.y > G.world.T.at(P.p.x, P.p.z) + 4) P.teleport(this.safe.x, G.world.T.at(this.safe.x, this.safe.z), this.safe.z); } this.flying = this.aloft = false; this.safe = null; this.wantDown = null; }
-  /** Full trip: scoop up, climb, cruise, wait for the streets to load, set down. to = null only goes up to hover. */
-  private async fly(to: Place | null) {
+  /** Full trip: scoop up, climb, cruise, wait for the streets to load, set down. to = null only goes up to hover. far: another campus, which is reached behind a loading screen. */
+  private async fly(to: Place | null, far?: Campus | null) {
     const h = this.hero!; await this.pickup(); const y0 = this.p.y; this.fx.puff(this.p.x, y0, this.p.z, 34, 7, 1.1); G.snd.hero('launch'); G.s.stats.flights = (G.s.stats.flights ?? 0) + 1; h.go('carry', .5);
-    let dest = to; for (; ;) {
+    let dest = to; if (far !== undefined) {
+      const g = G.world.T.at(this.p.x, this.p.z), top = Math.max(60, g + 95), way = { tacoma: [.12, 1], bothell: [.5, -1] }[far ?? (G.trip.at === 'tacoma' ? 'bothell' : 'tacoma')], a = Math.atan2(way[0], way[1]); let v = 0; G.snd.hero('whoosh'); this.fx.trailOn = true;
+      await this.until(dt => { v = Math.min(v + 40 * dt, 90); this.p.y += (top - this.p.y) * damp(1.9, dt); const s = Math.max(0, v - 34) * dt; this.p.x += Math.sin(a) * s; this.p.z += Math.cos(a) * s; this.faceTo(this.p.x + Math.sin(a) * 9, this.p.z + Math.cos(a) * 9, dt, 3); this.pitch = lerp(this.pitch, .1 + .7 * clamp(v / 80, 0, 1), damp(3, dt)); return v >= 90; });
+      const back = this.safe!, l = await G.trip.go(far, (x, y, z) => { this.p.set(x, y, z); G.player.carry(x, y, z); }); this.fx.trailOn = false; dest = l ? { x: l.x, z: l.z, n: l.n } : siteAt(this.p.x, this.p.z) === siteAt(back.x, back.z) ? { ...back, n: '' } : { x: HOME.x, z: HOME.z, n: HOME.n }; this.safe = { x: dest.x, z: dest.z, n: '' }; if (l) this.yaw = l.yaw;
+    }
+    for (; ;) {
       const a = this.p.clone(), top = dest ? Math.max(48, this.roof(a.x, a.z, dest.x, dest.z) + 14) + G.world.T.at(a.x, a.z) : G.world.T.at(a.x, a.z) + 150; let vy = 0; await this.until(dt => { vy = Math.min(vy + 46 * dt, Math.sqrt(Math.max(0, 2 * 30 * (top - this.p.y))) + 2, 62); this.p.y += vy * dt; this.pitch = lerp(this.pitch, .1, damp(3, dt)); if (dest) this.faceTo(dest.x, dest.z, dt, 2.2); return this.p.y >= top - .6; });
       if (!dest) { this.aloft = true; dest = await new Promise<Place | null>(ok => { this.wantDown = ok; }); this.wantDown = null; this.aloft = false; if (dest) continue; dest = { ...this.safe!, n: '' }; }
       const D = dest; let v = 0; this.fx.trailOn = true; G.snd.hero('whoosh'); await this.until(dt => { const dx = D.x - this.p.x, dz = D.z - this.p.z, l = Math.hypot(dx, dz), m = G.input.held('sprint') ? 130 : 78; v = Math.min(v + 34 * dt, Math.sqrt(2 * 26 * l) + .6, m); const s = Math.min(l, v * dt); if (l > .05) { this.p.x += dx / l * s; this.p.z += dz / l * s; if (l > 4) this.faceTo(D.x, D.z, dt, 4); } const want = Math.max(top, G.world.T.at(this.p.x, this.p.z) + 40); this.p.y += (want - this.p.y) * damp(1.6, dt); this.pitch = lerp(this.pitch, .82 * clamp(v / 34, 0, 1), damp(3.5, dt)); return l < .3; }); this.fx.trailOn = false;
@@ -155,8 +165,9 @@ export class SS {
   private async talk() {
     const h = this.hero!, U = G.ui; if (G.veh.cur) G.veh.leave(true); this.face3();
     for (; ;) {
-      h.go('stand', .35); const i = await U.choose('Siddarth', ['Fly me somewhere', 'Take me up high to look around', 'Show me one of your powers', G.net.on ? '' : 'Change the weather', G.net.on ? '' : 'Change the time of day', 'Type what you want', this.follow ? 'Stop following me' : 'Walk with me', 'Goodbye']); let a: Ask | null = null;
+      h.go('stand', .35); const n = await U.choose('Siddarth', ['Fly me somewhere', G.trip.at ? 'Fly me to another campus or home' : SOON + 'Fly me to another campus', 'Take me up high to look around', 'Show me one of your powers', G.net.on ? '' : 'Change the weather', G.net.on ? '' : 'Change the time of day', 'Type what you want', this.follow ? 'Stop following me' : 'Walk with me', 'Goodbye']), i = n === 1 ? 8 : n > 1 ? n - 1 : n; let a: Ask | null = null;
       if (i === 0) a = { do: 'fly' }; else if (i === 1) a = { do: 'up' }; else if (i === 6) a = { do: this.follow ? 'stay' : 'follow' }; else if (i === 7) a = { do: 'bye' };
+      else if (i === 8) { const C = ([null, 'tacoma', 'bothell'] as const).filter(c => c !== G.trip.at), k = await U.choose('Which campus?', [...C.map(c => c ? G.trip.name(c) : 'Back to Seattle'), 'Go back']); if (k < 0 || k >= C.length) continue; a = { do: 'trip', to: C[k] }; }
       else if (i === 2) { const k = await U.choose('Which one?', ['Lift a parked car', 'Burn the ground with your eyes', 'Run laps around me', 'Fly up and land hard again', 'Do a backflip', 'Dance', 'Go back']); a = ([{ do: 'car' }, { do: 'laser' }, { do: 'lap' }, { do: 'land' }, { do: 'flip' }, { do: 'dance' }] as Ask[])[k] ?? null; if (!a) continue; }
       else if (i === 3) { const w = (['clear', 'cloudy', 'rain', 'fog'] as const)[await U.choose('What weather do you want?', ['Sunny', 'Cloudy', 'Rain', 'Fog', 'Go back'])]; if (!w) continue; a = { do: 'weather', w }; }
       else if (i === 4) { const t = (['morning', 'noon', 'sunset', 'night'] as const)[await U.choose('What time should it be?', ['8 in the morning', 'Noon', 'Sunset', '10 at night', 'Go back'])]; if (!t) continue; a = { do: 'time', t }; }
@@ -170,6 +181,7 @@ export class SS {
     if (G.net.on && (a.do === 'weather' || a.do === 'time')) return 'Not here. Everybody on this campus has the same sky. I can do it when you play alone.';
     switch (a.do) {
       case 'fly': { let p = a.place ? this.place(a.place) : null; if (!p) { const q = await U.pickPlace('Where to?', 'Fly'); if (!q) return 'Changed your mind? The sky is not going anywhere.'; p = this.resolve(q); } if (Math.hypot(p.x - P.p.x, p.z - P.p.z) < 18) return `${p.n === 'your pin' ? 'That' : p.n} is right there. I will not enable this.`; this.say(p.n === 'your pin' ? 'Hold on tight.' : `${p.n}. Hold on tight.`); await this.fly(p); return; }
+      case 'trip': { if (!G.trip.at) return 'Other campuses? Not yet. I am still learning the way. Soon.'; if (a.to === G.trip.at) return a.to ? 'Look down. You are standing on it.' : 'You are in Seattle. I can take you to Tacoma or Bothell.'; const n = goodToGo(); if (n) return n; this.say(a.to === 'tacoma' ? 'Tacoma. South along the water. Hold on tight.' : a.to === 'bothell' ? 'Bothell. North, over the lake. Hold on tight.' : 'Back to Seattle. Hold on tight.'); await this.fly(null, a.to); return; }
       case 'up': this.say('Do not look down. Actually, do.'); await this.fly(null); return;
       case 'car': await this.car(); return; case 'laser': await this.laser(); return; case 'lap': await this.laps(); return; case 'flip': await this.backflip(); return;
       case 'land': h.go('crouch', .3); await this.run(.36); await this.blast(); await this.run(.5); await this.arrive(true); return;

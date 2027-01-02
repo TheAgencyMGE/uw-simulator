@@ -68,7 +68,7 @@ export class Drive {
     if (this.hurt > 2.2 && (this.smoke -= dt) < 0) { this.smoke = .14; const e = g.pos.clone().addScaledVector(g.f, g.s.len * .34).addScaledVector(g.up, g.s.roof * .55); G.veh.smash.puff(e.x, e.y, e.z, 1, this.hurt > 4); }
     // the heading stays put while the car is on its side, so the camera does not spin with it
     const now = g.body.translation(); g.read(); if (g.up.y > .35) r.yaw = Math.atan2(g.f.x, g.f.z); r.speed = this.told = g.speed; this.yaw = r.yaw; r.pos.set(now.x, now.y - g.hc, now.z); P.carry(g.pos.x, g.pos.y, g.pos.z); this.at.copy(P.p); P.ground = g.down > 0 || g.over > 0; P.speed = sp; this.e.setFromQuaternion(g.q, 'YXZ'); P.yaw = this.e.y;
-    if (g.down === 4 && ty > lake && Math.abs(g.pos.y - ty) < 1 && G.world.ready(g.pos.x, g.pos.z)) { G.s.x = g.pos.x; G.s.y = g.pos.y; G.s.z = g.pos.z; }
+    if (g.down === 4 && ty > lake && Math.abs(g.pos.y - ty) < 1 && G.world.ready(g.pos.x, g.pos.z) && !G.trip.at) { G.s.x = g.pos.x; G.s.y = g.pos.y; G.s.z = g.pos.z; }
     r.group.position.copy(g.pos); r.group.quaternion.copy(g.q); if (this.flip.on) this.flip.apply(r.group, .75); const seat = SEAT[r.type]; if (seat) sitOn(P.person, r.group, seat, G.t, sp);
     this.wheel += (g.down ? v : v * .6) * dt / g.s.ax[2]; this.turn(mesh); G.snd.roll('scooter', Math.abs(v) * .45, g.down > 0); G.s.stats.driven = (G.s.stats.driven ?? 0) + sp * dt;
   }

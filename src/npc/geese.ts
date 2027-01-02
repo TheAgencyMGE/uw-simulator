@@ -7,7 +7,7 @@ import { CG, grp } from '../world/world';
 import { hash } from '../world/types';
 
 /** Flocks: center x and z, how many birds, how far they wander. All on lawns. */
-export const FLOCKS: [number, number, number, number][] = [[-161, 512, 5, 9], [-118, 440, 3, 7], [-164, 122, 4, 9], [-60, 250, 3, 8], [-235, -90, 3, 8], [-330, 60, 3, 8], [-40, 585, 3, 7], [-400, 330, 3, 8], [455, 840, 5, 9], [285, 852, 4, 12]];
+export const FLOCKS: [number, number, number, number][] = [[-161, 512, 5, 9], [-118, 440, 3, 7], [-164, 122, 4, 9], [-60, 250, 3, 8], [-235, -90, 3, 8], [-330, 60, 3, 8], [-72, 556, 3, 7], [-400, 330, 3, 8], [455, 840, 5, 9], [285, 852, 4, 12]];
 /** Which of them lives on the football field. */
 const PITCH = 9;
 const H = 1.02, RAW = 76.94, K = H / RAW, WARN = 13, ANGRY = 7.5, REACH = 1.05, RUN = 7.5;

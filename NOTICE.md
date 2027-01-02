@@ -26,6 +26,10 @@ The [MIT License](LICENSE) covers the code of UW Simulator. It does not cover th
 
 The Mount Pilchuck zone uses OpenStreetMap data (ODbL) for the trail, road, parking lot and lookout, and USGS 3DEP elevation and USGS imagery (public domain) for the ground, the country around it and the volcanoes on the horizon (`public/data/pilchuck*`, made by `tools/fetch_pilchuck.py`, `tools/fetch_pilchuck_ring.py` and `tools/fetch_pilchuck_peaks.py`). Its textures in `public/assets/pnw` are painted by `tools/make_pnw.py`.
 
+The UW Tacoma and UW Bothell zones use OpenStreetMap data (ODbL) for streets, buildings, paths and names, and USGS 3DEP lidar and USGS imagery (public domain) for the ground, building heights and trees (`public/data/tacoma*`, `public/data/bothell*`, made by `tools/fetch_campus.py` and `tools/make_campus.py`). Public photographs were looked at for the look of the buildings; none are in the game.
+
+Some of the CC0 ground textures were evened out so their repeats do not show (`tools/flatten_tex.py`).
+
 Three licenses ask something of you:
 
 - **CC BY** needs credit to the author.

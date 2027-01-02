@@ -1368,6 +1368,24 @@
   ]
  },
  {
+  "id": "OpenStreetMap: UW Tacoma and UW Bothell with the streets around them",
+  "use": "streets, buildings, paths, trees and names of the two campuses (tools/fetch_campus.py, tools/make_campus.py)",
+  "source": "https://www.openstreetmap.org/copyright",
+  "license": "ODbL 1.0",
+  "authors": [
+   "OpenStreetMap contributors"
+  ]
+ },
+ {
+  "id": "USGS 3DEP lidar and National Map orthoimagery, Tacoma and Bothell",
+  "use": "terrain, building heights, trees and ground colours of the two campuses",
+  "source": "https://www.usgs.gov/3d-elevation-program",
+  "license": "Public domain",
+  "authors": [
+   "U.S. Geological Survey"
+  ]
+ },
+ {
   "id": "Terrain Tiles (terrarium)",
   "use": "mountains and hills beyond the map, ground of Pullman",
   "source": "https://registry.opendata.aws/terrain-tiles/",

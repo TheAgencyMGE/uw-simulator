@@ -1,0 +1,12 @@
+import { Governor, guess, type Tier } from '../src/core/tier';
+const eq = (a: unknown, b: unknown, m: string) => { if (a !== b) throw new Error(`${m}: ${a}, wanted ${b}`); };
+/** Each kind of graphics chip starts where it can cope. */
+export function chips() {
+  const C: [string, number, number, Tier][] = [['ANGLE (AMD, AMD Radeon(TM) Graphics (0x000015E7) Direct3D11 vs_5_0 ps_5_0, D3D11)', 16, 8, 'medium'], ['ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x2503) Direct3D11)', 12, 8, 'high'], ['ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)', 4, 8, 'medium'], ['ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti Direct3D11)', 8, 8, 'medium'], ['ANGLE (Intel, Intel(R) HD Graphics 620 Direct3D11)', 4, 8, 'low'], ['ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', 8, 8, 'medium'], ['ANGLE (Intel, Intel(R) Iris(R) Xe Graphics Direct3D11)', 8, 8, 'medium'], ['ANGLE (AMD, AMD Radeon RX 6700 XT Direct3D11)', 12, 8, 'high'], ['ANGLE (AMD, AMD Radeon RX 580 Direct3D11)', 8, 8, 'medium'], ['ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)', 8, 8, 'medium'], ['ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)', 14, 8, 'high'], ['Google SwiftShader', 16, 8, 'low'], ['Mali-G78', 8, 8, 'low'], ['', 8, 8, 'medium'], ['', 2, 8, 'low']];
+  for (const [n, c, g, w] of C) eq(guess(n, c, g), w, n || `${c} cores`);
+}
+const run = (G: Governor, q: Tier, ms: number, cpu: number, ratio: number, sec: number) => { for (let t = 0; t < sec; t += 1 / 30) { const n = G.step(q, ms, cpu, ratio, 1 / 30); if (n) return [n, Math.round(t)] as const; } return null; };
+/** A short stutter, or slowness that a lower resolution can still fix, changes nothing. */
+export function patient() { const G = new Governor(); eq(run(G, 'medium', 60, 10, .65, 5), null, 'five bad seconds'); eq(run(G, 'medium', 20, 10, .65, 6), null, 'recovered'); eq(run(G, 'medium', 60, 10, 1, 60), null, 'resolution first'); eq(run(G, 'medium', 25, 10, .65, 120), null, '40 frames is playable'); }
+export function down() { const G = new Governor(); eq(run(G, 'high', 45, 10, .65, 30)?.[0], 'medium', 'one step'); eq(run(G, 'medium', 45, 10, .65, 30)?.[0], 'low', 'next step'); eq(run(G, 'low', 90, 10, .65, 60), null, 'nothing below low'); }
+export function up() { const G = new Governor(); eq(run(G, 'medium', 16.7, 12, 1, 90), null, 'a busy processor'); eq(run(G, 'medium', 16.7, 4, 1, 90)?.[0], 'high', 'time to spare'); eq(run(G, 'high', 50, 4, .6, 40)?.[0], 'medium', 'taken back'); eq(run(G, 'medium', 16.7, 4, 1, 400), null, 'no swinging back and forth'); }

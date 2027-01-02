@@ -81,7 +81,7 @@ export class Other {
   /** Places the name and speech bubble over the head. */
   label(v: THREE.Vector3, w: number, h: number, dt: number) {
     this.sayT -= dt; const say = this.sayT > 0; let c = 'tag';
-    if (this.s && this.seen && !this.hid && (G.set.tags || say) && this.dist < (say ? 45 : 32) && !G.ui.photoMode && !G.mog.on && !G.chess.on) {
+    if (this.s && this.seen && !this.hid && (G.set.tags || say) && this.dist < (say ? 45 : 32) && !G.ui.photoMode && !G.mog.on && !G.chess.on && !G.mission?.brick.scene) {
       v.set(this.x, this.y + (this.s.mode === 'sit' ? 1.5 : this.veh ? 2.12 : 2.02) * (this.info.look.h ?? 1), this.z).project(G.cam);
       if (v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2) { this.tag.style.transform = `translate(${((v.x * .5 + .5) * w).toFixed(1)}px,${((-v.y * .5 + .5) * h).toFixed(1)}px) scale(${clamp(1.12 - this.dist / 60, .68, 1.05).toFixed(2)})`; c = `tag on${say ? ' sp' : ''}${this.talk > 0 ? ' tk' : ''}${this.s.away ? ' aw' : ''}${G.others.muted.has(this.info.pid) ? ' mu' : ''}`; }
     }

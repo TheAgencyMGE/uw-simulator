@@ -15,6 +15,19 @@ Notable changes to UW Simulator. Versions follow [Semantic Versioning](https://s
 - University District rebuilt street by street from NE Pacific Street to Ravenna Boulevard: 480 buildings with exteriors of their own, 417 shop fronts and entrances with 304 real names, the station, the theatres, University Heights Center and Blessed Sacrament, the new towers, and the street furniture of the Ave. Sources, guesses and gaps are in `docs/udistrict/RESEARCH.md`.
 - Drumheller Fountain and Rainier Vista rebuilt from photos: water that stays in the basin, jets, rose beds, benches and paths, and the buildings around the fountain with fronts of their own.
 
+### Hot brick
+
+- New mission, alone or with friends: pry a brick out of Red Square and carry it to Desmond in the Sylvan Grove, who pays $100 for each one.
+- Campus security sees it from a station in orbit and sends flying Priuses. Officers parachute in, grab at the brick and open the doors of a car that stands still, and the Priuses land to box it in.
+
+### Graphics
+
+- Red Square and Kane Hall remodelled from photos.
+- New ground textures, bark, grass and shrubs, and fewer flickering shadows.
+- People shift their weight and look around while they stand. Chess hands face the right way, the barber always holds a tool, and haircuts cut cleaner.
+- Quality is picked from your hardware on the first visit and only steps down after a long slow stretch. Your own setting always wins.
+- The phone has a scroll bar.
+
 ### Cars
 
 - Cars are rigid bodies on springs: they bounce off walls and each other, slide, jump, land and roll over. Parked cars, traffic, patrol cars and other players' cars all take part.

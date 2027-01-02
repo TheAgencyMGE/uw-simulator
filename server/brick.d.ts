@@ -1,0 +1,6 @@
+import type { Mate, MissionOp } from './mission.js';
+/** The brick heist. Mate.c counts the bricks that player carries. */
+export interface BrickState { k: 'brick'; by: string; seed: number; team: Mate[]; at: number; no: number; phase: 'spotted' | 'run' | 'win' | 'lose'; runAt: number; /** When each loose brick was last taken, by its place in LOOSE. */ out: Record<string, number>; sold: number; lost: number; /** Bricks each player has sold, by player id. */ done: Record<string, number> }
+export const BUYER: { x: number; z: number }; export const SQUARE: { x: number; z: number }; export const PAY_BRICK: number; export const HANDS: number; export const PRY_R: number; export const DEAL_R: number; export const LOOSE: { x: number; z: number }[];
+export const SPOT_MS: number; export const BR_OUTRO_MS: number; export const REFILL_MS: number; export const LIMIT_MS: number;
+export class Heist { static fresh(b: object, now: number, i: number, again?: boolean): BrickState; op(M: BrickState, me: Mate, d: MissionOp, pos: number[] | null, now: number): boolean; settle(M: BrickState, now: number): void; tick(M: BrickState, now: number): boolean | 'over'; left(M: BrickState, me: Mate, now: number): void }

@@ -19,6 +19,7 @@ import { UD_SOLID } from './ud/props';
 import { Trees } from './trees';
 import { Ambience } from './ambience';
 import { Grass } from './grass';
+import { shrubs } from './shrubs';
 import { Far } from './far';
 import { view, SHADOW_ONLY } from '../core/lod';
 import { Sky } from './sky';
@@ -26,8 +27,7 @@ import { ZONE, inside } from './bounds';
 import { buildLandmarks, REPLACED, type Landmark } from './landmarks';
 import { holes } from './loop/heads';
 import type { GenReq, GenRes } from './gen.worker';
-import { SITE, SITE_PHOTO, SITE_SKIP, atSite, hillMat, hillMesh, loadSite, siteLandmarks } from './site';
-import { loadModel } from '../core/assets';
+import { SITE_PHOTO, SITE_SKIP, type Place, type SiteInfo, atSite, hillMat, hillMesh, loadSite, siteAt, siteLandmarks } from './site';
 
 /** Collision groups: high 16 bits membership, low 16 bits filter. */
 export const CG = { TERRAIN: 1, BUILD: 2, CHAR: 8, CAR: 16, PROP: 32, /** Rooms inside a building, which only count for someone who is in them. */ ROOM: 64, /** Loose bodies. */ RAG: 128 };
@@ -43,7 +43,7 @@ export class World {
   /** What must not show in the reflections of the fountain. */ mirrorHide: THREE.Object3D[] = [];
   grass!: Grass; far = new Far();
   T!: Terrain; meta!: WorldMeta; mats = new Materials(); sky!: Sky; trees!: Trees; /** Falling petals and leaves, and birds. */ amb!: Ambience; chunks = new Map<string, Chunk>(); pois: Poi[] = []; reg: RegEntry[] = []; bmeta = new Map<number, BData>(); landmarks: Landmark[] = [];
-  private ws: Worker[] = []; private pend = new Map<string, { near: boolean; w: number }>(); private load = [0, 0, 0]; private exists = new Set<string>(); private nid = 0; private done: GenRes[] = []; private pools: Record<string, Pool> = {}; private scatter: Pool[] = []; private signs = new Map<string, GenReq['signs']>(); private lmBody = new Map<string, RAPIER.Collider[]>();
+  private ws: Worker[] = []; private pend = new Map<string, { near: boolean; w: number }>(); private load = [0, 0, 0]; private exists = new Set<string>(); private nid = 0; private done: GenRes[] = []; private pools: Record<string, Pool> = {}; private scatter: Pool[] = []; /** The same plants further away. */ private further: Pool[] = []; private signs = new Map<string, GenReq['signs']>(); private lmBody = new Map<string, RAPIER.Collider[]>();
   private fount?: Water; private garden?: Garden; view = 900; nearD = 100; /** True while the player is on Mount Pilchuck, an hour from campus: no streets are asked for. */ peak = false; parked: Pool[] = []; parkedItems = new Map<string, [number, number, number][]>(); onChunk?: (c: Chunk, near: boolean) => void; onDrop?: (k: string) => void;
   constructor(public scene: THREE.Scene, public r: THREE.WebGLRenderer, public phys: RAPIER.World, public R: typeof RAPIER) { }
 
@@ -70,7 +70,7 @@ export class World {
     progress(.45, 'Planting trees'); const tl = new THREE.TextureLoader(), bark = await Promise.all(['bark', 'bark2'].map(n => tl.loadAsync(`assets/tex/${n}.webp`))); for (const b of bark) { b.wrapS = b.wrapT = THREE.RepeatWrapping; b.colorSpace = THREE.SRGBColorSpace; b.anisotropy = 4; }
     this.sky = new Sky(this.scene, this.r, meta.lake, this.far.scene); await Promise.all([loadPhotos(this.r), this.far.init(meta, this.T, info, (x, z) => this.exists.has(key(Math.floor(x / CH), Math.floor(z / CH))))]); (this.sky.water.material as THREE.ShaderMaterial).uniforms.mask.value = this.far.mask; this.trees = new Trees(this.scene, this.r, bark, await Trees.models()); this.grass = new Grass(this.scene, this); this.amb = new Ambience(this.scene, this.trees, (x, z) => this.T.at(x, z));
     progress(.55, 'Bolting down street furniture'); for (const [n, p] of Object.entries(propKits())) this.pools[n] = new Pool(this.scene, [{ g: p.k.geo(), m: KM }], p.max, p.dist);
-    const sc = await Promise.all(['shrub_01', 'shrub_02', 'shrub_03', 'shrub_04', 'fern_02'].map(n => loadModel(n))); this.scatter = sc.map((m, i) => new Pool(this.scene, m.parts, i === 4 ? 260 : 300, i === 4 ? 38 : 62, false));
+    { const s = shrubs(this.scene); this.scatter = s.near; this.further = s.rest; }
     for (let i = 0; i < (TOUCH ? 1 : 3) /* each keeps its own copy of the map */; i++) { const w = new Worker(new URL('./gen.worker.ts', import.meta.url), { type: 'module' }); w.postMessage({ init: true, meta, h, o: o16, ri: info, rd: rel.d, aveSign: pois.length, base: new URL('./', location.href).href }); w.onmessage = e => { this.load[i]--; if (e.data.error) { console.error('chunk', e.data.error); /* a dropped download is asked for again */ const k = key(e.data.cx, e.data.cz); setTimeout(() => this.pend.delete(k), 2000); return; } this.done.push(e.data); }; this.ws.push(w); }
     progress(.65, 'Raising the landmarks'); const arts: { n: string; x: number; z: number; r: number }[] = []; for (const n of ['0_1', '0_2', '-1_1', '-2_1', '-3_1']) void n;
     for (const p of meta.places as { n: string; x: number; z: number }[]) if (ART.test(p.n)) arts.push({ ...p, r: hash(p.x | 0, p.z | 0) * 6.28 });
@@ -78,7 +78,7 @@ export class World {
   }
   private request(cx: number, cz: number, near: boolean) {
     const k = key(cx, cz); let w = 0; for (let i = 1; i < this.ws.length; i++) if (this.load[i] < this.load[w]) w = i; if (this.load[w] >= 2) return false;
-    this.load[w]++; this.pend.set(k, { near, w }); this.ws[w].postMessage({ id: ++this.nid, cx, cz, near, wild: !this.exists.has(k), skip: this.away ? [...REPLACED, ...SITE_SKIP] : REPLACED, signs: near ? this.signs.get(k) ?? [] : [] } satisfies GenReq); return true;
+    this.load[w]++; this.pend.set(k, { near, w }); this.ws[w].postMessage({ id: ++this.nid, cx, cz, near, wild: !this.exists.has(k), skip: this.away?.k === 'wsu' ? [...REPLACED, ...SITE_SKIP] : REPLACED, signs: near ? this.signs.get(k) ?? [] : [] } satisfies GenReq); return true;
   }
   private install(q: GenRes) {
     const k = key(q.cx, q.cz); this.pend.delete(k); const old = this.chunks.get(k); if (old) this.drop(old, false);
@@ -111,18 +111,18 @@ export class World {
   }
   private dist(cx: number, cz: number, x: number, z: number) { return Math.hypot(Math.max(cx * CH - x, 0, x - (cx + 1) * CH), Math.max(cz * CH - z, 0, z - (cz + 1) * CH)); }
   /** True where there is no ground at all, far past the mountains. */
-  outside(x: number, z: number) { return inside(x, z, ZONE) < 0; }
+  outside(x: number, z: number) { const w = this.away; if (w && w.k !== 'wsu' && siteAt(x, z) === w.k) { const [x0, z0, x1, z1] = w.info.box; return x < x0 + 40 || z < z0 + 40 || x > x1 - 40 || z > z1 - 40; } return inside(x, z, ZONE) < 0; }
   /** Where the real map has streets and buildings you can walk up to. */
   mapped(x: number, z: number) { const o = this.meta.outer; return x > o.x0 + 90 && z > o.z0 + 90 && x < o.x0 + o.w * o.cell - 90 && z < o.z0 + o.h * o.cell - 90; }
   /** Open country past the mapped city gets ground to stand on too, but not under water. */
   private wet = new Map<string, boolean>();
-  private wild(cx: number, cz: number) { if (atSite(cx * CH, cz * CH)) return false; /* kept free for Pullman: forest built here before its map arrives would stay */ const k = key(cx, cz); let w = this.wet.get(k); if (w === undefined) { w = true; for (let i = 0; i < 9 && w; i++) { const y = this.T.at((cx + i % 3 / 2) * CH, (cz + (i / 3 | 0) / 2) * CH); if (this.mapped((cx + .5) * CH, (cz + .5) * CH) ? y > this.meta.lake : y > 1.3 && Math.abs(y - this.meta.lake) > 1.6) w = false; } if (this.wet.size > 4000) this.wet.clear(); this.wet.set(k, w); } return !w; }
+  private wild(cx: number, cz: number) { if (atSite(cx * CH, cz * CH)) return false; /* kept free for the far-off places: forest built here before its map arrives would stay */ const k = key(cx, cz); let w = this.wet.get(k); if (w === undefined) { w = true; for (let i = 0; i < 9 && w; i++) { const y = this.T.at((cx + i % 3 / 2) * CH, (cz + (i / 3 | 0) / 2) * CH); if (this.mapped((cx + .5) * CH, (cz + .5) * CH) ? y > this.meta.lake : y > 1.3 && Math.abs(y - this.meta.lake) > 1.6) w = false; } if (this.wet.size > 4000) this.wet.clear(); this.wet.set(k, w); } return !w; }
   ready(x: number, z: number) { const cx = Math.floor(x / CH), cz = Math.floor(z / CH); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (this.dist(cx + i, cz + j, x, z) < 45 && (this.exists.has(key(cx + i, cz + j)) || this.wild(cx + i, cz + j)) && !this.chunks.get(key(cx + i, cz + j))?.near) return false; return true; }
   /** Fraction of chunks within view that are loaded. */
-  coverage(x: number, z: number, rad: number) { let a = 0, b = 0; for (const [cx, cz] of this.meta.chunks) if (this.dist(cx, cz, x, z) < rad) { a++; if (this.chunks.has(key(cx, cz))) b++; } return a ? b / a : 1; }
+  coverage(x: number, z: number, rad: number) { let a = 0, b = 0; for (const [cx, cz] of this.away?.info.chunks ?? this.meta.chunks) if (this.dist(cx, cz, x, z) < rad) { a++; if (this.chunks.has(key(cx, cz))) b++; } return a ? b / a : 1; }
   private turn = false; private last = 0; private wants: { cx: number; cz: number; near: boolean; d: number }[] = [];
   update(p: THREE.Vector3, cam: THREE.PerspectiveCamera, t: number, budget = 1) {
-    for (let i = 0; i < budget && this.done.length; i++) { const q = this.done.shift()!; if (this.peak || (!this.away && atSite(q.cx * CH, q.cz * CH))) this.pend.delete(key(q.cx, q.cz)); /* ordered before Pullman was put away */ else this.install(q); }
+    for (let i = 0; i < budget && this.done.length; i++) { const q = this.done.shift()!; if (this.peak || (!this.away && atSite(q.cx * CH, q.cz * CH))) this.pend.delete(key(q.cx, q.cz)); /* ordered before that place was put away */ else this.install(q); }
     const f = cam.getWorldDirection(new THREE.Vector3()); view.set(cam, f.y); f.y = 0; f.normalize(); const c = cam.getWorldPosition(new THREE.Vector3());
     if (t - this.last > .25 || budget > 1) {
       for (const h of this.chunks.values()) { const d = this.dist(h.cx, h.cz, c.x, c.z); if (h.arch) h.arch.renderOrder = -1000 + Math.round(d / 32); h.ground.renderOrder = 100 + Math.round(d / 32); } // near walls first and the ground after everything that stands on it, so hidden pixels are never shaded
@@ -133,20 +133,20 @@ export class World {
     }
     while (this.wants.length) { const w = this.wants[0]; if (!this.pend.has(key(w.cx, w.cz)) && !this.request(w.cx, w.cz, w.near)) break; this.wants.shift(); }
     this.amb.update(c, t, this.sky.night, this.sky.cur.rain, this.sky.cur.cloud);
-    this.grass.update(p, !this.peak); this.far.update(this.sky, cam, this.view, t); ((this.sky.water.material as THREE.ShaderMaterial).uniforms.view).value = this.view; if (this.turn = !this.turn) this.trees.update(c.x, c.z, f.x, f.z, this.view); else { for (const n in this.pools) this.pools[n].update(c.x, c.z, f.x, f.z); for (const s of this.scatter) s.update(c.x, c.z, f.x, f.z); } // turn about: a frame late is inside the slack of the view test
+    this.grass.update(c, !this.peak, f.x, f.z); this.far.update(this.sky, cam, this.view, t); ((this.sky.water.material as THREE.ShaderMaterial).uniforms.view).value = this.view; if (this.turn = !this.turn) this.trees.update(c.x, c.z, f.x, f.z, this.view, this.sky.held, this.sky.sun.castShadow ? this.sky.shadowR : 0); else { for (const n in this.pools) this.pools[n].update(c.x, c.z, f.x, f.z); for (const L of [this.scatter, this.further]) for (const s of L) s.update(c.x, c.z, f.x, f.z); } // turn about: a frame late is inside the slack of the view test
     for (const l of this.landmarks) { const d = Math.hypot(l.x - p.x, l.z - p.z) - l.r; l.obj.visible = d < l.far; const on = d < 90, b = this.lmBody.get(l.name + l.x); if (on && !b) { const v = new Float32Array(l.col.v), q = new Uint32Array(l.col.i); if (q.length) this.lmBody.set(l.name + l.x, [this.phys.createCollider(this.R.ColliderDesc.trimesh(v, q).setCollisionGroups(grp(CG.BUILD, 0xffff)))]); } else if (!on && b && d > 130) { b.forEach(e => this.phys.removeCollider(e, false)); this.lmBody.delete(l.name + l.x); } }
     if (this.fount) { const d = from(c.x, c.z), v = d < 900 && !this.peak; this.fount.group.visible = v; if (v) { this.fount.update(this.sky, this.scene, d); this.fount.mirror(this.r, this.scene, this.far.scene, d, this.sky.hour, this.sky.cur.cloud, this.coverage(POND.x, POND.z, 130) > .98, this.mirrorHide); } this.garden!.update(c.x, c.z, f.x, f.z, t); }
   }
-  /** Set while Pullman is in the world: how its ground looks from far off. */ away: { glsl: string; map: THREE.Texture } | null = null; private going = 0; private ours: string[] = []; private built?: Landmark[];
-  /** Puts Pullman into the world, or takes it out again. The streets appear as soon as somebody is near them. */
-  async site(on: boolean) {
-    const n = ++this.going, clean = () => { for (const c of [...this.chunks.values()]) if (atSite(c.cx * CH, c.cz * CH)) this.drop(c, true); };
-    if (!on) { if (!this.away) return; this.away = null; this.T.site = undefined; for (const w of this.ws) w.postMessage({ site: null }); for (const k of this.ours) this.exists.delete(k); this.ours.length = 0; clean(); this.done = this.done.filter(q => !atSite(q.cx * CH, q.cz * CH)); this.wants.length = 0; this.far.site(null, this.sky.dome); for (const l of this.built ?? []) { this.scene.remove(l.obj); const i = this.landmarks.indexOf(l); if (i >= 0) this.landmarks.splice(i, 1); this.lmBody.get(l.name + l.x)?.forEach(e => this.phys.removeCollider(e, false)); this.lmBody.delete(l.name + l.x); } this.water(true); return; }
-    if (this.away) return; const d = await loadSite(this.r); if (n !== this.going) return; clean(); this.T.site = d.grids; for (const w of this.ws) w.postMessage({ site: d.grids }); this.away = { glsl: SITE_PHOTO(d.info), map: d.near }; for (const [x, z] of d.info.chunks) { const k = key(x, z); if (!this.exists.has(k)) { this.exists.add(k); this.ours.push(k); } } this.wants.length = 0;
-    const m = new THREE.Mesh(hillMesh(d.info, this.T), hillMat(d.info, d.near, d.far, this.far.siteU)); m.position.set(SITE.x, 0, SITE.z); m.frustumCulled = false; this.far.site(m, this.sky.dome); this.water(false);
-    const L = this.built ??= await siteLandmarks(this.T); if (n !== this.going || this.landmarks.includes(L[0])) return; for (const l of L) { l.obj.visible = false; this.scene.add(l.obj); this.landmarks.push(l); }
+  /** The far-off place that is in the world now, and how its ground looks from a distance. */ away: { k: Place; info: SiteInfo; glsl: string; map: THREE.Texture } | null = null; private going = 0; private ours: string[] = []; private built: { [K in Place]?: Landmark[] } = {}; private home?: { reg: RegEntry[]; places: WorldMeta['places'] };
+  /** Puts one of the far-off places into the world, or takes it out again (null). The streets appear as soon as somebody is near them. */
+  async site(k: Place | null): Promise<void> {
+    if (k && this.away && this.away.k !== k) await this.site(null); const n = ++this.going, clean = () => { for (const c of [...this.chunks.values()]) if (atSite(c.cx * CH, c.cz * CH)) this.drop(c, true); };
+    if (!k) { if (!this.away) return; const was = this.away.k; this.away = null; if (this.home) { this.reg = this.home.reg; this.meta.places = this.home.places; this.home = undefined; } this.T.site = undefined; for (const w of this.ws) w.postMessage({ site: null }); for (const k of this.ours) this.exists.delete(k); this.ours.length = 0; clean(); this.done = this.done.filter(q => !atSite(q.cx * CH, q.cz * CH)); this.wants.length = 0; this.far.site(null, this.sky.dome); for (const l of this.built[was] ?? []) { this.scene.remove(l.obj); const i = this.landmarks.indexOf(l); if (i >= 0) this.landmarks.splice(i, 1); this.lmBody.get(l.name + l.x)?.forEach(e => this.phys.removeCollider(e, false)); this.lmBody.delete(l.name + l.x); } this.water(true); return; }
+    if (this.away) return; const d = await loadSite(this.r, k); if (n !== this.going) return; clean(); this.T.site = d.grids; for (const w of this.ws) w.postMessage({ site: d.grids }); this.away = { k, info: d.info, glsl: SITE_PHOTO(d.info), map: d.near }; if (k !== 'wsu') { this.home = { reg: this.reg, places: this.meta.places }; this.reg = d.info.names.map(b => ({ i: b.i ?? 0, name: b.n, named: true, aliases: b.k ?? [], x: b.x, z: b.z, area: b.a ?? 400, height: b.h, floors: b.f ?? 1, entrances: b.en ? [{ x: b.en[0], z: b.en[1], main: 1, source: 'osm' }] : [] })); this.meta.places = (d.info.places ?? []) as WorldMeta['places']; } for (const [x, z] of d.info.chunks) { const q = key(x, z); if (!this.exists.has(q)) { this.exists.add(q); this.ours.push(q); } } this.wants.length = 0;
+    const m = new THREE.Mesh(hillMesh(d.info, this.T), hillMat(d.info, d.near, d.far, this.far.siteU)); m.position.set(d.info.x, 0, d.info.z); m.frustumCulled = false; this.far.site(m, this.sky.dome); this.water(false);
+    const L = this.built[k] ??= await siteLandmarks(this.T, k, d.info, this.sky.sea.material as THREE.Material, this.mats.arch); if (n !== this.going || this.landmarks.includes(L[0])) return; for (const l of L) { l.obj.visible = false; this.scene.add(l.obj); this.landmarks.push(l); }
   }
-  private water(on: boolean) { this.sky.water.visible = on; }
+  private water(on: boolean) { this.sky.water.visible = on; this.sky.inland = !on; }
   chunkOf(x: number, z: number) { return this.chunks.get(key(Math.floor(x / CH), Math.floor(z / CH))); }
   stats() { let n = 0; for (const c of this.chunks.values()) if (c.near) n++; return { chunks: this.chunks.size, near: n, pending: this.pend.size, queue: this.wants.length }; }
 }

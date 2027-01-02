@@ -9,6 +9,7 @@ import type { Crowd } from '../npc/crowd';
 import type { UI } from '../ui/ui';
 import type { Game } from '../game/game';
 import type { SS } from '../hero/ss';
+import type { Trip } from '../game/trip';
 import type { Mog } from '../mog/mog';
 import type { Chess } from '../chess/chess';
 import type { Pals } from '../pals/pals';
@@ -48,7 +49,7 @@ import type { Ode } from '../world/odegaard/ode';
 import type { MccartyHall } from '../world/mccarty/mccarty';
 import type { Loop } from '../world/loop/loop';
 import type { SaveState, Settings } from './state';
-export interface Ctx { suz: Suz; ode: Ode; mcc: MccartyHall; loop: Loop; foot: Foot; kart: Kart; pizza: PizzaRun; barber: Barber; kitchen: Kitchen; scene: THREE.Scene; cam: THREE.PerspectiveCamera; r: THREE.WebGLRenderer; R: typeof RAPIER; phys: RAPIER.World; world: World; input: Input; player: Player; veh: Vehicles; crowd: Crowd; ui: UI; game: Game; econ: Econ; sec: Security; carry: Carry; clips: Clips; shared: Shared; jobs: Jobs; errands: Errands; secret: Secret; transit: Transit; trials: Trials; hood: Neighbors; thieves: Thieves; pets: Pets; gear: Gear; extras: Extras; ss: SS; mog: Mog; chess: Chess; pals: Pals; geese: Geese; snd: Sound; net: Net; others: Others; voice: Voice; race: Races; royale: UWRoyale; titan: Tumbling; undead: Undead; rag: Rags; duel: Duels; mission: SideMissions; s: SaveState; set: Settings; t: number; paused: boolean; playing: boolean }
+export interface Ctx { trip: Trip; suz: Suz; ode: Ode; mcc: MccartyHall; loop: Loop; foot: Foot; kart: Kart; pizza: PizzaRun; barber: Barber; kitchen: Kitchen; scene: THREE.Scene; cam: THREE.PerspectiveCamera; r: THREE.WebGLRenderer; R: typeof RAPIER; phys: RAPIER.World; world: World; input: Input; player: Player; veh: Vehicles; crowd: Crowd; ui: UI; game: Game; econ: Econ; sec: Security; carry: Carry; clips: Clips; shared: Shared; jobs: Jobs; errands: Errands; secret: Secret; transit: Transit; trials: Trials; hood: Neighbors; thieves: Thieves; pets: Pets; gear: Gear; extras: Extras; ss: SS; mog: Mog; chess: Chess; pals: Pals; geese: Geese; snd: Sound; net: Net; others: Others; voice: Voice; race: Races; royale: UWRoyale; titan: Tumbling; undead: Undead; rag: Rags; duel: Duels; mission: SideMissions; s: SaveState; set: Settings; t: number; paused: boolean; playing: boolean }
 export const G = {} as Ctx;
 /** The building the player is inside, if any. */
 export const room = () => G.suz?.inside ? G.suz : G.ode?.inside ? G.ode : G.mcc?.inside ? G.mcc : G.loop?.room ?? null;

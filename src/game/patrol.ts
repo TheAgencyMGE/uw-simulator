@@ -5,16 +5,29 @@ import { loadBaked } from '../core/assets';
 import { CG, grp } from '../world/world';
 import { Kit, kitMat } from '../world/kit';
 import { U } from '../world/materials';
-import { floorAt } from '../pals/walker';
+import { floorAt, type Walker } from '../pals/walker';
 import { push, sweep, type Box } from '../vehicles/hit';
 import { grip, makeChute } from './royale';
 import type { Person } from '../npc/chars';
+import type { Route } from './route';
 
 const V3 = THREE.Vector3, WALLS = () => grp(CG.CHAR, CG.BUILD);
 const free = (x: number, y: number, z: number, a: number, max: number) => { const h = G.phys.castRay(new G.R.Ray({ x, y, z }, { x: Math.sin(a), y: 0, z: Math.cos(a) }), max, true, undefined, WALLS()); return h ? h.timeOfImpact : max; };
 /** Whether the camera is looking towards a point that is close enough to notice. */
 export function inView(x: number, z: number, far = 130) { const c = G.cam.position, f = G.cam.getWorldDirection(new V3()), dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz); return d < far && (d < 6 || (dx * f.x + dz * f.z) / (d * (Math.hypot(f.x, f.z) || 1)) > .45); }
 
+/** Somebody on foot who is after something. */
+export interface Chaser { w: Walker; /** Where to. */ tx: number; tz: number; x: number; y: number; z: number; yaw: number; /** Way round buildings when the straight line is blocked. */ way: [number, number][]; plan: number; /** Progress check: where they were, when, and how long they may squeeze straight on after getting wedged. */ mk?: { x: number; z: number; t: number; push: number } }
+/** Straight at the target while the way is clear, otherwise along the footpaths. The walker bends around whatever is right in front. d: distance to the target. */
+export function follow(c: Chaser, d: number, sp: number, dt: number) {
+  const to = new V3(c.tx, c.y, c.tz); if ((c.plan -= dt) < 0) { c.plan = .8 + Math.random() * .4; const dir = to.clone().sub(c.w.p).setY(0), l = dir.length(); dir.normalize(); const open = l < 1 || !G.phys.castRay(new G.R.Ray({ x: c.w.p.x, y: c.w.p.y + 1, z: c.w.p.z }, dir), l, true, undefined, WALLS()); if (open) c.way = []; else if (!c.way.length || c.w.lost > 1) { const r: Route | null = G.game.ped.find(c.w.p.x, c.w.p.z, c.tx, c.tz); c.way = r ? r.p.slice() : []; } }
+  while (c.way.length && Math.hypot(c.way[0][0] - c.w.p.x, c.way[0][1] - c.w.p.z) < 1.4) c.way.shift(); if (c.way.length) to.set(c.way[0][0], c.y, c.way[0][1]);
+  // swinging left and right in front of a corner counts as walking for the walker, so real progress is measured here
+  const m = c.mk ??= { x: c.w.p.x, z: c.w.p.z, t: 1, push: 0 }; if ((m.t -= dt) < 0) { if (d > 2 && c.w.v > 1 && Math.hypot(c.w.p.x - m.x, c.w.p.z - m.z) < .6) m.push = 1.2; m.x = c.w.p.x; m.z = c.w.p.z; m.t = 1; }
+  if (m.push > 0) { m.push -= dt; const l = Math.hypot(to.x - c.w.p.x, to.z - c.w.p.z) || 1, s = Math.min(l, 1.6 * dt); c.w.p.x += (to.x - c.w.p.x) / l * s; c.w.p.z += (to.z - c.w.p.z) / l * s; c.w.yaw = Math.atan2(to.x - c.w.p.x, to.z - c.w.p.z); c.w.p.y = G.world.T.at(c.w.p.x, c.w.p.z); }
+  else if (d > .6) c.w.go(dt, to, sp, .3, false); else c.w.v = 0;
+  c.x = c.w.p.x; c.z = c.w.p.z; c.y = c.w.p.y; c.yaw = c.w.yaw;
+}
 /** Anything with a wheelbase: turns by steering, slows for corners, looks for a gap between buildings and backs out when it is stuck. Drives over grass, paths and stairs. */
 export class Wheels {
   p = new V3(); yaw = 0; v = 0; steer = 0; pitch = 0; lean = 0; roll = 0; /** Seconds without getting anywhere. */ lost = 0;
