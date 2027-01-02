@@ -52,13 +52,14 @@ kbd{font:750 calc(14px*var(--k))/1 var(--disp);background:#fff;color:#000;border
 /* windows: a white title, tabs, then rows of black boxes */
 .veil{position:absolute;inset:0;background:radial-gradient(#000000a6,#000000d9);display:grid;place-items:center;pointer-events:auto}
 .paper,.mside,.csP{--ink:#fff;--rule:#ffffff2e;--paper2:#ffffff1f;--brick:#ff9d8a;--box:#000000b8}
-.paper{color:#fff;width:min(1120px,94vw);max-height:88vh;margin-bottom:4vh;display:flex;flex-direction:column}
+/* Window sizes are in % of the veil (the whole screen), not vw and vh: UI.fit() zooms a window down when its contents do not fit, and zoom scales vw and vh with everything else, so the frame would shrink as much as its contents and they would never fit. min-height:0 keeps tall contents from stretching the row that the % is taken of. */
+.paper{color:#fff;width:min(1120px,94%);min-height:0;max-height:88%;margin-bottom:4vh;display:flex;flex-direction:column}
 .paper>header{display:flex;align-items:flex-end;gap:18px;padding:0 2px 12px;text-shadow:0 2px 6px #000}#ui .paper>header h2{font:750 calc(38px*var(--k))/1 var(--body);letter-spacing:-.02em}.whoami{margin-left:auto;text-align:right;line-height:1.25;font-weight:600;font-variant-numeric:tabular-nums}.whoami b,.whoami span{display:block}.whoami b{font-weight:750}
 #ui .paper>header .x{position:fixed;right:max(24px,2vw);bottom:max(18px,2.4vh);background:#000000c4;padding:7px 9px 7px 14px;font-weight:650;text-shadow:none}#ui .paper>header .x:hover{background:#fff;color:#000}.x kbd{margin-left:8px;border-radius:3px;background:#fff;color:#000}#ui .x:hover kbd{background:#000;color:#fff}
 .strip{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;margin-bottom:3px}#ui .strip button{background:var(--box);border-top:4px solid #0000;padding:8px 10px 11px;text-align:center;font-weight:680;font-size:calc(17px*var(--k))}#ui .strip button:hover{background:#ffffff3d}#ui .strip .on,#ui .strip .on:hover{background:#fff;color:#000;border-top-color:var(--gold)}
-.paper .bd{overflow:hidden;min-height:0;display:flow-root}.paper.tall{height:min(680px,86vh)}.paper.tall .bd{flex:1;display:flex;flex-direction:column}.paper .fld{border:0!important;border-radius:0!important}
+.paper .bd{overflow:hidden;min-height:0;display:flow-root}.paper.tall{height:min(680px,86%)}.paper.tall .bd{flex:1;display:flex;flex-direction:column}.paper .fld{border:0!important;border-radius:0!important}
 .paper .sub,.paper .line,.paper .pft,.paper .err:not(:empty){background:var(--box);padding:10px 14px}.paper .sub{font-weight:560}.paper .pft .sub{background:none;padding:0}
-.paper.s{width:min(540px,94vw)}.paper.s .bd{background:var(--box);padding:16px 18px 18px}.paper.s .bd .sub,.paper.s .bd .line{background:none;padding:0}
+.paper.s{width:min(540px,94%)}.paper.s .bd{background:var(--box);padding:16px 18px 18px}.paper.s .bd .sub,.paper.s .bd .line{background:none;padding:0}
 .sets{display:grid;grid-template-columns:200px minmax(0,1fr);gap:3px;align-items:start}.tabs.side{flex-direction:column;flex-wrap:nowrap;gap:2px}
 .pmw{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:3px;align-items:start}.pmi{margin:0;display:grid;grid-template-columns:1fr auto;gap:2px 0}.pmi>*{margin:0;background:var(--box);padding:11px 16px;font-size:calc(17px*var(--k))}.pmi dd{font-weight:700;text-align:right}
 .err{color:var(--brick);font-weight:650;min-height:1.5em}
